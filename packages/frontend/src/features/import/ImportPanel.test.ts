@@ -86,10 +86,19 @@ describe("ImportPanel", () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
-  test("the drop zone invites files and only accepts XML and ZIP", async () => {
+  test("the drop zone invites statement files", async () => {
     await renderApp(ImportPanel)
-    expect(screen.getByText(/Drag & drop CAMT\.053 XML or ZIP files here/)).toBeInTheDocument()
-    expect(fileInput()).toHaveAttribute("accept", ".xml,.zip")
+    expect(screen.getByText(/Drag & drop bank statements here/)).toBeInTheDocument()
+    expect(fileInput()).toHaveAttribute("accept", ".xml,.zip,.sta,.mt940,.940,.txt,.swi")
     expect(fileInput()).toHaveAttribute("multiple")
+  })
+
+  test("an MT940 file goes to the MT940 endpoint and can report several accounts", async () => {
+    const api = mockApi({ "POST /import/mt940": { results: [{ filename: "NL01A", accountIban: "NL01A", imported: 4, skipped: 1 }], errors: [] } })
+    const { user } = await renderApp(ImportPanel)
+    await user.upload(fileInput(), new File([":20:X"], "export.sta", { type: "text/plain" }))
+    expect(await screen.findByText("NL01A", { selector: "td:first-child" })).toBeInTheDocument()
+    expect(api.calls("POST", "/import/mt940")).toHaveLength(1)
+    expect(api.calls("POST", "/import")).toHaveLength(0)
   })
 })

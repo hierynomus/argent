@@ -2,7 +2,7 @@
 import { Card, Td, Th } from "../../components/ui"
 import { computed, ref } from "vue"
 import type { ImportResult } from "@argent/shared"
-import { importCamt053, importCamt053Zip, useInvalidate } from "../../api"
+import { importCamt053, importCamt053Zip, importMt940, useInvalidate } from "../../api"
 
 type FileResult =
   | { filename: string; status: "pending" }
@@ -10,7 +10,7 @@ type FileResult =
   | { filename: string; status: "done"; result: ImportResult }
   | { filename: string; status: "error"; error: string }
 
-/** Drop or pick CAMT.053 XML / ZIP files; shows per-file progress and totals. */
+/** Drop or pick CAMT.053 XML, MT940 or ZIP files; shows per-file progress and totals. */
 const invalidate = useInvalidate()
 const input = ref<HTMLInputElement | null>(null)
 const items = ref<FileResult[]>([])
@@ -25,8 +25,10 @@ async function handleFiles(files: FileList | null | undefined) {
   for (const file of list) {
     updateItem({ filename: file.name, status: "importing" })
     try {
-      if (file.name.toLowerCase().endsWith(".zip")) {
-        const { results, errors } = await importCamt053Zip(file)
+      const name = file.name.toLowerCase()
+      if (!name.endsWith(".xml")) {
+        // a ZIP of CAMT.053 files, or an MT940 file (.sta, .mt940, .940, .txt…): both answer with a list
+        const { results, errors } = await (name.endsWith(".zip") ? importCamt053Zip(file) : importMt940(file))
         const expanded: FileResult[] = [
           ...results.map((r) => ({ filename: r.filename, status: "done" as const, result: { accountIban: r.accountIban, imported: r.imported, skipped: r.skipped } })),
           ...errors.map((e) => ({ filename: e.filename, status: "error" as const, error: e.error })),
@@ -60,10 +62,10 @@ const errored = computed(() => items.value.filter(failed))
       @dragover.prevent
       @drop.prevent="handleFiles(($event as DragEvent).dataTransfer?.files)"
     >
-      <p class="text-gray-500 dark:text-gray-400 mb-2">Drag &amp; drop CAMT.053 XML or ZIP files here</p>
+      <p class="text-gray-500 dark:text-gray-400 mb-2">Drag &amp; drop bank statements here (CAMT.053 XML, MT940, or a ZIP of CAMT.053)</p>
       <p class="text-sm text-gray-400 dark:text-gray-500">or click to select files</p>
       <!-- the input sits inside the clickable drop zone: its own click must not bubble up and re-trigger it -->
-      <input ref="input" type="file" aria-label="CAMT.053 files" accept=".xml,.zip" multiple class="hidden" @click.stop @change="handleFiles(($event.target as HTMLInputElement).files)" />
+      <input ref="input" type="file" aria-label="Statement files" accept=".xml,.zip,.sta,.mt940,.940,.txt,.swi" multiple class="hidden" @click.stop @change="handleFiles(($event.target as HTMLInputElement).files)" />
     </div>
 
     <div v-if="items.length > 0" class="mt-6">

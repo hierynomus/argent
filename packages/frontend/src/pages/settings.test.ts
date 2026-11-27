@@ -31,7 +31,7 @@ describe("Settings: tabs", () => {
   test("the Import tab exists only for users who may import", async () => {
     const { user, unmount } = await setup(me({ canImport: true }))
     await user.click(await screen.findByRole("button", { name: "Import" }))
-    expect(await screen.findByText(/Drag & drop CAMT\.053/)).toBeInTheDocument()
+    expect(await screen.findByText(/Drag & drop bank statements/)).toBeInTheDocument()
     unmount()
     await setup(me({ canImport: false }))
     await screen.findByText("Groceries")

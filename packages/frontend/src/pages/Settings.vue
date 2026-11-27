@@ -6,6 +6,7 @@ import { isLocalMode } from "../auth"
 import AccessTab from "../features/admin/AccessTab.vue"
 import BackupRestoreSection from "../features/admin/BackupRestoreSection.vue"
 import SharingTab from "../features/admin/SharingTab.vue"
+import CsvImport from "../features/import/CsvImport.vue"
 import ImportPanel from "../features/import/ImportPanel.vue"
 import LabelsTab from "../features/settings/LabelsTab.vue"
 
@@ -49,7 +50,10 @@ const setTab = (id: string) => router.replace({ query: { tab: id } })
     </div>
 
     <LabelsTab v-if="activeTab === 'labels'" />
-    <ImportPanel v-if="activeTab === 'import' && me?.canImport" />
+    <template v-if="activeTab === 'import' && me?.canImport">
+      <ImportPanel />
+      <CsvImport />
+    </template>
     <AccessTab v-if="activeTab === 'access' && isAdmin && groups" />
     <SharingTab v-if="activeTab === 'sharing' && isAdmin && groups" />
     <BackupRestoreSection v-if="activeTab === 'backup' && isAdmin" />
