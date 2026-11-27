@@ -1,4 +1,4 @@
-import { type AnyPgColumn, index, uniqueIndex, pgTable, uuid, text, numeric, date, timestamp, integer, boolean, primaryKey } from "drizzle-orm/pg-core"
+import { type AnyPgColumn, index, uniqueIndex, pgTable, uuid, text, numeric, date, timestamp, integer, boolean, primaryKey, jsonb } from "drizzle-orm/pg-core"
 import { relations } from "drizzle-orm"
 
 export const accounts = pgTable("accounts", {
@@ -37,6 +37,8 @@ export const labelRules = pgTable("label_rules", {
   op: text("op").notNull(), // contains | equals
   value: text("value").notNull(),
   direction: text("direction"), // CRDT | DBIT | null (either)
+  /** more conditions that must ALSO hold: { field, op, value, negate } (negate = "and not") */
+  extra: jsonb("extra").$type<{ field: string; op: string; value: string; negate: boolean }[]>().notNull().default([]),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
 

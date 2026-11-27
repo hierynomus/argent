@@ -225,6 +225,13 @@
       "when": 1795783989327,
       "tag": "0031_left_colleen_wing",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795786124742,
+      "tag": "0032_quiet_alex_power",
+      "breakpoints": true
     }
   ]
 }

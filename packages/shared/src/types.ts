@@ -837,6 +837,12 @@ export type CreateLabelRuleBody = Body<typeof S.createLabelRuleSchema>
 
 export type LabelRuleField = (typeof S.LABEL_RULE_FIELDS)[number]
 export type LabelRuleOp = (typeof S.LABEL_RULE_OPS)[number]
+export interface LabelRuleCondition {
+  field: LabelRuleField
+  op: LabelRuleOp
+  value: string
+  negate: boolean
+}
 export interface LabelRule {
   id: string
   categoryId: string
@@ -844,6 +850,8 @@ export interface LabelRule {
   op: LabelRuleOp
   value: string
   direction: "CRDT" | "DBIT" | null
+  /** conditions that must also hold ("and" / "and not") */
+  extra: LabelRuleCondition[]
   createdAt: string
 }
 export type UpdateSubscriptionBody = Body<typeof S.updateSubscriptionSchema>

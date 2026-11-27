@@ -2,11 +2,15 @@ import { and, eq, inArray, isNull } from "drizzle-orm"
 import { db } from "../db"
 import { labelRules, transactions } from "../db/schema"
 
-export interface RuleLike {
+export interface Condition {
   field: string
   op: string
   value: string
+}
+export interface RuleLike extends Condition {
   direction: string | null
+  /** more conditions that must also hold; `negate` turns one into "and not" */
+  extra?: (Condition & { negate?: boolean })[]
 }
 export interface TxLike {
   counterpartyName: string | null
@@ -19,9 +23,14 @@ const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim()
 // IBANs are compared without spaces
 const normIban = (s: string) => s.replace(/\s+/g, "").toUpperCase()
 
-/** Does the rule match the transaction? Case-insensitive; an empty field never matches. */
+/** Does the rule match the transaction? Case-insensitive; an empty field never matches (so "and not" holds for it). */
 export function ruleMatches(rule: RuleLike, tx: TxLike): boolean {
   if (rule.direction && rule.direction !== tx.creditDebitIndicator) return false
+  if (!conditionMatches(rule, tx)) return false
+  return (rule.extra ?? []).every((c) => conditionMatches(c, tx) !== !!c.negate)
+}
+
+function conditionMatches(rule: Condition, tx: TxLike): boolean {
   const haystack = tx[rule.field as keyof Pick<TxLike, "counterpartyName" | "counterpartyIban" | "description">]
   if (!haystack) return false
   const [h, v] = rule.field === "counterpartyIban" ? [normIban(haystack), normIban(rule.value)] : [norm(haystack), norm(rule.value)]

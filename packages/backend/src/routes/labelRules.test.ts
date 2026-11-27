@@ -48,6 +48,21 @@ describe("label rules", () => {
     expect((await other.post("/label-rules/apply")).body.labeled).toBe(0)
   })
 
+  test("'and' / 'and not' conditions narrow what a rule labels", async () => {
+    const { me, food, tx } = await setup()
+    const keep = await tx("Albert Heijn", { description: "boodschappen" })
+    const skip = await tx("Albert Heijn", { description: "tabak" })
+    const res = await me.post("/label-rules", {
+      categoryId: food.id, field: "counterpartyName", value: "albert heijn", apply: true,
+      extra: [{ field: "description", op: "contains", value: "tabak", negate: true }],
+    })
+    expect(res.body.labeled).toBe(1)
+    expect(res.body.rule.extra).toEqual([{ field: "description", op: "contains", value: "tabak", negate: true }])
+    const byId = Object.fromEntries((await me.get(`/transactions?accountId=${keep.accountId}`)).body.data.map((t: any) => [t.id, t.categoryId]))
+    expect(byId[keep.id]).toBe(food.id)
+    expect(byId[skip.id]).toBeNull()
+  })
+
   test("validates the body and the label", async () => {
     const { me } = await setup()
     expect((await me.post("/label-rules", { categoryId: "nope", field: "description", value: "x" })).status).toBe(400)

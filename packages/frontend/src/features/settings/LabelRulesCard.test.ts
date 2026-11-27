@@ -39,4 +39,21 @@ describe("LabelRulesCard", () => {
     await user.click(await screen.findByRole("button", { name: "Apply to existing" }))
     expect(await screen.findByText("5 transactions labeled.")).toBeInTheDocument()
   })
+
+  test("extra 'and' / 'and not' conditions are sent with the rule", async () => {
+    const { api, user } = await setup([])
+    await user.type(await screen.findByLabelText("Rule text"), "albert heijn")
+    await user.click(screen.getByRole("button", { name: "+ and not…" }))
+    await user.type(screen.getByLabelText("Condition 1 text"), "tabak")
+    await user.click(screen.getByLabelText("Rule label"))
+    await user.click(within(screen.getByRole("listbox")).getByText("Groceries"))
+    await user.click(screen.getByRole("button", { name: "Add rule" }))
+    await waitFor(() => expect(api.calls("POST", "/label-rules")).toHaveLength(1))
+    expect(api.calls("POST", "/label-rules")[0]!.body.extra).toEqual([{ field: "description", op: "contains", value: "tabak", negate: true }])
+  })
+
+  test("a rule's extra conditions are shown in words", async () => {
+    await setup([{ ...rule, extra: [{ field: "description", op: "contains", value: "tabak", negate: true }] }])
+    expect(await screen.findByText("and not description contains “tabak”")).toBeInTheDocument()
+  })
 })

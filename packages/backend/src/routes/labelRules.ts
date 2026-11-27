@@ -26,7 +26,7 @@ app.post("/", validateJson(createLabelRuleSchema), async (c) => {
   if (!category) return c.json({ error: "That label does not exist" }, 400)
   const [rule] = await db
     .insert(labelRules)
-    .values({ ownerSub: user.sub, categoryId: body.categoryId, field: body.field, op: body.op, value: body.value.trim(), direction: body.direction ?? null })
+    .values({ ownerSub: user.sub, categoryId: body.categoryId, field: body.field, op: body.op, value: body.value.trim(), direction: body.direction ?? null, extra: (body.extra ?? []).map((c) => ({ ...c, value: c.value.trim() })) })
     .returning()
   const labeled = apply ? await applyLabelRules(user.sub, await editableAccounts(user), rule!.id) : 0
   return c.json({ rule, labeled }, 201)

@@ -26,4 +26,16 @@ describe("ruleMatches", () => {
     const a = rule({ value: "albert" }), b = rule({ value: "heijn" })
     expect(firstMatch([a, b], tx)).toBe(a)
   })
+
+  test("extra conditions: all must hold, and a negated one must not", () => {
+    const and = rule({ extra: [{ field: "description", op: "contains", value: "boodschappen" }] })
+    expect(ruleMatches(and, tx)).toBe(true)
+    expect(ruleMatches(rule({ extra: [{ field: "description", op: "contains", value: "benzine" }] }), tx)).toBe(false)
+    const not = (value: string) => rule({ extra: [{ field: "description", op: "contains", value, negate: true }] })
+    expect(ruleMatches(not("benzine"), tx)).toBe(true)
+    expect(ruleMatches(not("boodschappen"), tx)).toBe(false)
+    // "and not" on an empty field holds: nothing there to contradict it
+    expect(ruleMatches(not("x"), { ...tx, description: null })).toBe(true)
+    expect(ruleMatches(rule({ extra: [{ field: "description", op: "contains", value: "x" }, { field: "counterpartyName", op: "contains", value: "jumbo", negate: true }] }), tx)).toBe(false)
+  })
 })

@@ -138,12 +138,21 @@ export const importCsvSchema = z.object({
 
 export const LABEL_RULE_FIELDS = ["counterpartyName", "counterpartyIban", "description"] as const
 export const LABEL_RULE_OPS = ["contains", "equals"] as const
+export const labelRuleConditionSchema = z.object({
+  field: z.enum(LABEL_RULE_FIELDS),
+  op: z.enum(LABEL_RULE_OPS).default("contains"),
+  value: requiredString("value").max(200),
+  /** "and not": the condition must NOT hold */
+  negate: z.boolean().default(false),
+})
 export const createLabelRuleSchema = z.object({
   categoryId: z.uuid("categoryId must be a UUID"),
   field: z.enum(LABEL_RULE_FIELDS),
   op: z.enum(LABEL_RULE_OPS).default("contains"),
   value: requiredString("value").max(200),
   direction: z.enum(["CRDT", "DBIT"]).nullable().optional(),
+  /** further conditions, all of which must also hold */
+  extra: z.array(labelRuleConditionSchema).max(10, "At most 10 extra conditions").optional(),
   /** also label the unlabeled transactions that match right away */
   apply: z.boolean().optional(),
 })

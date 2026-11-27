@@ -1,0 +1,1 @@
+ALTER TABLE "label_rules" ADD COLUMN "extra" jsonb DEFAULT '[]'::jsonb NOT NULL;
