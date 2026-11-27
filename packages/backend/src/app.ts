@@ -10,6 +10,7 @@ import type { MiddlewareHandler } from "hono"
 import { authMiddleware } from "./middleware/auth"
 import accountsRoute from "./routes/accounts"
 import categoriesRoute from "./routes/categories"
+import labelRulesRoute from "./routes/labelRules"
 import transactionsRoute from "./routes/transactions"
 import importRoute from "./routes/import"
 import subscriptionsRoute from "./routes/subscriptions"
@@ -81,6 +82,7 @@ export function createApp({
   api.route("/me", meRoute)
   api.route("/accounts", accountsRoute)
   api.route("/categories", categoriesRoute)
+  api.route("/label-rules", labelRulesRoute)
   api.route("/transactions", transactionsRoute)
   api.route("/import", importRoute)
   api.route("/subscriptions", subscriptionsRoute)

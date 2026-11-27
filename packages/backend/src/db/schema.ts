@@ -28,6 +28,18 @@ export const categories = pgTable("categories", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
 
+/** "When <field> <op> <value> on a payment, label it <category>": applied to unlabeled transactions on import and on demand. Per user. */
+export const labelRules = pgTable("label_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerSub: text("owner_sub").notNull(),
+  categoryId: uuid("category_id").notNull().references(() => categories.id, { onDelete: "cascade" }),
+  field: text("field").notNull(), // counterpartyName | counterpartyIban | description
+  op: text("op").notNull(), // contains | equals
+  value: text("value").notNull(),
+  direction: text("direction"), // CRDT | DBIT | null (either)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+})
+
 export const subscriptions = pgTable("subscriptions", {
   id: uuid("id").primaryKey().defaultRandom(),
   accountId: uuid("account_id")

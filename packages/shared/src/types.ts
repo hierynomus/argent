@@ -832,6 +832,19 @@ export type CreateTransactionBody = Body<typeof S.createTransactionSchema>
 export type UpdateManualTransactionBody = Body<typeof S.updateManualTransactionSchema>
 export type UpdateAccountBody = Body<typeof S.updateAccountSchema>
 export type CreateCategoryBody = Body<typeof S.createCategorySchema>
+export type CreateLabelRuleBody = Body<typeof S.createLabelRuleSchema>
+
+export type LabelRuleField = (typeof S.LABEL_RULE_FIELDS)[number]
+export type LabelRuleOp = (typeof S.LABEL_RULE_OPS)[number]
+export interface LabelRule {
+  id: string
+  categoryId: string
+  field: LabelRuleField
+  op: LabelRuleOp
+  value: string
+  direction: "CRDT" | "DBIT" | null
+  createdAt: string
+}
 export type UpdateSubscriptionBody = Body<typeof S.updateSubscriptionSchema>
 export type CreateSubscriptionBody = Body<typeof S.createSubscriptionSchema>
 export type AddPortfolioMemberBody = Body<typeof S.addMemberSchema>

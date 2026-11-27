@@ -9,6 +9,7 @@ import { refreshImportHashes } from "../services/importHash"
 import { linkTransfers } from "../services/transferLinker"
 import { runBackgroundJobs } from "../services/backgroundJobs"
 import { getEditableAccountIds } from "../services/accessControl"
+import { applyLabelRules } from "../services/labelRules"
 import type { ImportResult } from "@argent/shared"
 import type { AuthUser } from "../middleware/auth"
 
@@ -125,6 +126,9 @@ async function importXml(
     if (result.length > 0) imported++
     else skipped++
   }
+
+  // the user's rules label what just came in (never touching anything already labeled)
+  if (imported > 0) await applyLabelRules(sub, [account.id])
 
   return { accountIban: account.iban, imported, skipped }
 }

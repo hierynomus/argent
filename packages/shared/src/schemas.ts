@@ -118,6 +118,18 @@ export const createCategorySchema = z.object({
 
 export const updateCategorySchema = createCategorySchema.partial()
 
+export const LABEL_RULE_FIELDS = ["counterpartyName", "counterpartyIban", "description"] as const
+export const LABEL_RULE_OPS = ["contains", "equals"] as const
+export const createLabelRuleSchema = z.object({
+  categoryId: z.uuid("categoryId must be a UUID"),
+  field: z.enum(LABEL_RULE_FIELDS),
+  op: z.enum(LABEL_RULE_OPS).default("contains"),
+  value: requiredString("value").max(200),
+  direction: z.enum(["CRDT", "DBIT"]).nullable().optional(),
+  /** also label the unlabeled transactions that match right away */
+  apply: z.boolean().optional(),
+})
+
 // ─── Subscriptions ───────────────────────────────────────────────────────────
 
 export const createSubscriptionSchema = z.object({

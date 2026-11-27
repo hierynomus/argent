@@ -13,7 +13,7 @@ import * as schema from "../db/schema"
  * restore counts and the request validation all follow from this list.
  */
 export const BACKUP_ORDER = [
-  "accounts", "categories", "userProfiles", "subscriptions", "accountMembers",
+  "accounts", "categories", "labelRules", "userProfiles", "subscriptions", "accountMembers",
   "portfolios", "portfolioMembers", "portfolioCashMovements", "cryptoTrades", "cryptoAssets", "metalLots", "metalSales",
   "stockTrades", "stockAssets", "stockDividends",
   "mortgages", "mortgageParts", "mortgageExtraPayments", "mortgagePartRates", "mortgageMembers",
