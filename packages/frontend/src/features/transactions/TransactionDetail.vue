@@ -4,7 +4,8 @@ import { useRouter } from "vue-router"
 import { useMutation } from "@tanstack/vue-query"
 import { hasRealIban, type Category, type TransactionWithDetails } from "@argent/shared"
 import { deleteTransaction, unlinkTransfer, useInvalidate } from "../../api"
-import { Button, ConfirmButton, ErrorText, Select } from "../../components/ui"
+import { Button, ConfirmButton, ErrorText } from "../../components/ui"
+import LabelPicker from "./LabelPicker.vue"
 import ManualTransactionForm from "./ManualTransactionForm.vue"
 import { fmtSignedAmount } from "../../lib/format"
 import LinkTransferSection from "./LinkTransferSection.vue"
@@ -116,10 +117,7 @@ const DT = "text-gray-500 dark:text-gray-400 font-medium pt-0.5"
 
         <dt :class="DT">Label</dt>
         <dd>
-          <Select density="sm" aria-label="Label" class="w-full" :model-value="tx.categoryId ?? ''" @update:model-value="(v: string | undefined) => emit('label', tx.id, v || null)">
-            <option value="">Unlabeled</option>
-            <option v-for="l in labels" :key="l.id" :value="l.id">{{ l.name }}</option>
-          </Select>
+          <LabelPicker class="w-full" :model-value="tx.categoryId ?? ''" :labels="labels" @update:model-value="(v: string) => emit('label', tx.id, v || null)" />
         </dd>
       </dl>
     </div>

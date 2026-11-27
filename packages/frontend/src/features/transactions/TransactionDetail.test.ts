@@ -9,6 +9,7 @@ const peer = (over: object = {}) => ({ id: "peer1", accountId: "a2", amount: "50
 async function setup(tx = transaction(), extra: Record<string, any> = {}, labels = [category({ id: "c1", name: "Groceries" }), category({ id: "c2", name: "Fun" })]) {
   const api = mockApi({
     "GET /transactions/:id/transfer-suggestions": [peer()],
+    "POST /categories": ({ body }: any) => ({ id: "new-id", name: body.name, color: body.color ?? null, parentId: null, createdAt: "2026-01-01" }),
     "POST /transactions/:id/transfer": ({ params, body }: any) => ({ ...tx, id: params.id, transferPeerId: body.peerId }),
     "DELETE /transactions/:id/transfer": respond(204),
     ...extra,
@@ -79,18 +80,33 @@ describe("TransactionDetail: closing", () => {
 
 describe("TransactionDetail: label", () => {
   test("shows the current label and offers all labels plus 'Unlabeled'", async () => {
-    await setup(transaction({ categoryId: "c2" }))
-    const select = screen.getByLabelText("Label") as HTMLSelectElement
-    expect(select.value).toBe("c2")
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Unlabeled", "Groceries", "Fun"])
+    const { user } = await setup(transaction({ categoryId: "c2" }))
+    const field = screen.getByLabelText("Label") as HTMLInputElement
+    expect(field.value).toBe("Fun")
+    await user.click(field)
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent?.trim())).toEqual(["Unlabeled", "Groceries", "Fun"])
   })
 
   test("choosing a label reports it; choosing 'Unlabeled' reports null", async () => {
     const { onLabel, user } = await setup(transaction({ id: "t9", categoryId: "c2" }))
-    await user.selectOptions(screen.getByLabelText("Label"), "c1")
+    await user.click(screen.getByLabelText("Label"))
+    await user.click(within(screen.getByRole("listbox")).getByText("Groceries"))
     expect(onLabel).toHaveBeenLastCalledWith("t9", "c1")
-    await user.selectOptions(screen.getByLabelText("Label"), "")
+    await user.click(screen.getByLabelText("Label"))
+    await user.click(within(screen.getByRole("listbox")).getByText("Unlabeled"))
     expect(onLabel).toHaveBeenLastCalledWith("t9", null)
+  })
+
+  test("typing narrows the list; an unknown name can be created and is applied", async () => {
+    const { api, onLabel, user } = await setup(transaction({ id: "t9", categoryId: null }))
+    await user.click(screen.getByLabelText("Label"))
+    await user.type(screen.getByLabelText("Label"), "gro")
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent?.trim())).toEqual(["Groceries", '+ Create "gro"'])
+    await user.clear(screen.getByLabelText("Label"))
+    await user.type(screen.getByLabelText("Label"), "Holidays")
+    await user.click(within(screen.getByRole("listbox")).getByText(/Create "Holidays"/))
+    await waitFor(() => expect(onLabel).toHaveBeenLastCalledWith("t9", "new-id"))
+    expect(api.calls("POST", "/categories")[0]!.body.name).toBe("Holidays")
   })
 })
 

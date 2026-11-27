@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { mockApi, respond } from "../../../test/fakeApi"
 import { account, category, page, transaction } from "../../../test/fixtures"
-import { renderApp, screen, waitFor } from "../../../test/render"
+import { renderApp, screen, waitFor, within } from "../../../test/render"
 import OverviewPage from "../../pages/Overview.vue"
 import { subscriptionTargetOf } from "./bulk"
 
@@ -143,7 +143,8 @@ describe("Overview: selecting and bulk actions", () => {
     await screen.findByText("Employer")
     await user.click(screen.getByLabelText("Select transaction Coffee beans"))
     await user.click(screen.getByLabelText("Select transaction More coffee"))
-    await user.selectOptions(screen.getByLabelText("Label to apply"), "c1")
+    await user.click(screen.getByLabelText("Label to apply"))
+    await user.click(within(screen.getByRole("listbox")).getByText("Groceries"))
     await user.click(screen.getByRole("button", { name: "Apply label" }))
     await waitFor(() => expect(api.calls("PATCH")).toHaveLength(2))
     expect(api.calls("PATCH").map((c) => c.path).sort()).toEqual(["/transactions/t1", "/transactions/t2"])

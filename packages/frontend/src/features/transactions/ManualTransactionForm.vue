@@ -3,7 +3,8 @@ import { reactive } from "vue"
 import { useMutation } from "@tanstack/vue-query"
 import { createTransactionSchema, type Account, type Transaction } from "@argent/shared"
 import { createTransaction, editTransaction, useCategories, useInvalidate } from "../../api"
-import { Button, ErrorText, Field, FieldGroup, Input, SegmentedControl, Select, vFocus } from "../../components/ui"
+import LabelPicker from "./LabelPicker.vue"
+import { Button, ErrorText, Field, FieldGroup, Input, SegmentedControl, vFocus } from "../../components/ui"
 import { useFormErrors } from "../../lib/validate"
 
 /** Enter a transaction by hand (new) or correct one that was entered by hand (`tx`). */
@@ -55,7 +56,7 @@ const submit = () => check(createTransactionSchema, body()) && save.mutate()
     <Field :label="`Amount (${account.currency})`" :error="errors.amount"><Input v-model="form.amount" v-focus density="sm" type="number" step="0.01" min="0" placeholder="0.00" class="w-28" /></Field>
     <Field label="Who / where" :error="errors.counterpartyName"><Input v-model="form.counterpartyName" density="sm" type="text" placeholder="Shop, person…" class="w-44" /></Field>
     <Field label="Description" :error="errors.description"><Input v-model="form.description" density="sm" type="text" placeholder="What was it for?" class="w-56" /></Field>
-    <Field label="Label"><Select v-model="form.categoryId" density="sm"><option value="">Unlabeled</option><option v-for="c in categories ?? []" :key="c.id" :value="c.id">{{ c.name }}</option></Select></Field>
+    <Field label="Label"><LabelPicker v-model="form.categoryId" :labels="categories ?? []" class="w-44" /></Field>
     <Button type="submit" size="sm" class="py-1!" :disabled="save.isPending.value">{{ tx ? "Save" : "Add transaction" }}</Button>
     <Button variant="muted-link" size="sm" class="px-2! py-1!" @click="emit('done')">Cancel</Button>
     <ErrorText class="basis-full" :error="save.error.value" />

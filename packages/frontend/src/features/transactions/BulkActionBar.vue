@@ -3,7 +3,8 @@ import { computed, ref } from "vue"
 import { useMutation } from "@tanstack/vue-query"
 import type { Category, TransactionWithDetails } from "@argent/shared"
 import { createSubscription, updateTransaction, useInvalidate } from "../../api"
-import { Button, ErrorText, Input, Select, vFocus } from "../../components/ui"
+import { Button, ErrorText, Input, vFocus } from "../../components/ui"
+import LabelPicker from "./LabelPicker.vue"
 import { subscriptionTargetOf } from "./bulk"
 
 /** Floating bar shown while rows are selected: apply a label to all of them, or turn them into a subscription. */
@@ -59,10 +60,7 @@ const createSub = useMutation({
       </template>
       <template v-else>
         <span class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">{{ selectedIds.size }} selected</span>
-        <Select v-model="labelId" density="sm" aria-label="Label to apply" class="py-1.5!">
-          <option value="">Unlabeled</option>
-          <option v-for="l in labels" :key="l.id" :value="l.id">{{ l.name }}</option>
-        </Select>
+        <LabelPicker v-model="labelId" :labels="labels" aria-label="Label to apply" class="w-44" />
         <Button size="sm" class="rounded-md" :disabled="applyLabel.isPending.value" @click="applyLabel.mutate()">{{ applyLabel.isPending.value ? "Applying…" : "Apply label" }}</Button>
         <template v-if="target">
           <div class="w-px h-5 bg-gray-200 dark:bg-gray-700 shrink-0" />
