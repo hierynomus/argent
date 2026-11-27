@@ -118,6 +118,24 @@ export const createCategorySchema = z.object({
 
 export const updateCategorySchema = createCategorySchema.partial()
 
+/** Rows of a CSV the browser has parsed and mapped: `amount` is signed (negative = money out). */
+export const importCsvSchema = z.object({
+  accountId: z.uuid("accountId must be a UUID"),
+  rows: z
+    .array(
+      z.object({
+        bookingDate: isoDate("bookingDate"),
+        amount: z.string().regex(/^[-+]?\d{1,13}(\.\d{1,2})?$/, "amount must be a number with at most 2 decimals"),
+        description: optionalText(500),
+        counterpartyName: optionalText(200),
+        counterpartyIban: optionalText(50),
+        reference: optionalText(200),
+      }),
+    )
+    .min(1, "There are no rows to import")
+    .max(20000, "At most 20,000 rows at a time"),
+})
+
 export const LABEL_RULE_FIELDS = ["counterpartyName", "counterpartyIban", "description"] as const
 export const LABEL_RULE_OPS = ["contains", "equals"] as const
 export const createLabelRuleSchema = z.object({

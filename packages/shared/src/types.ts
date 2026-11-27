@@ -832,6 +832,7 @@ export type CreateTransactionBody = Body<typeof S.createTransactionSchema>
 export type UpdateManualTransactionBody = Body<typeof S.updateManualTransactionSchema>
 export type UpdateAccountBody = Body<typeof S.updateAccountSchema>
 export type CreateCategoryBody = Body<typeof S.createCategorySchema>
+export type ImportCsvBody = Body<typeof S.importCsvSchema>
 export type CreateLabelRuleBody = Body<typeof S.createLabelRuleSchema>
 
 export type LabelRuleField = (typeof S.LABEL_RULE_FIELDS)[number]

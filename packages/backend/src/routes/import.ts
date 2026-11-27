@@ -4,7 +4,10 @@ import { unzipSync, strFromU8 } from "fflate"
 import { eq } from "drizzle-orm"
 import { db } from "../db"
 import { accounts, transactions } from "../db/schema"
-import { parseCamt053 } from "../services/camt053"
+import { computeImportHash, parseCamt053, type ParsedStatement } from "../services/camt053"
+import { parseMt940 } from "../services/mt940"
+import { importCsvSchema } from "@argent/shared"
+import { validateJson } from "../middleware/validate"
 import { refreshImportHashes } from "../services/importHash"
 import { linkTransfers } from "../services/transferLinker"
 import { runBackgroundJobs } from "../services/backgroundJobs"
@@ -51,9 +54,11 @@ async function importXml(
   if (!canImport) {
     throw new Error("Access denied: you do not have permission to import")
   }
+  return importStatement(parseCamt053(xml), groups, sub, isAdmin)
+}
 
-  const parsed = parseCamt053(xml)
-
+/** Stores one parsed statement (from CAMT.053 or MT940): the account is created when its IBAN is new. */
+async function importStatement(parsed: ParsedStatement, groups: string[], sub: string, isAdmin: boolean): Promise<ImportResult> {
   // Check if account already exists and user has editor access via ownership or group role
   const existing = await db.query.accounts.findFirst({
     where: (a, { eq }) => eq(a.iban, parsed.account.iban),
@@ -206,6 +211,75 @@ app.post("/zip", limitBody(IMPORT_LIMITS.zipBytes), async (c) => {
 
   void runBackgroundJobs("import")
   return c.json({ results, errors }, 201)
+})
+
+/** MT940 statements (one file can hold several, for several accounts). */
+app.post("/mt940", limitBody(IMPORT_LIMITS.xmlBytes), async (c) => {
+  const user = c.get("user")
+  if (!user.canImport) return c.json({ error: "Access denied: you do not have permission to import" }, 403)
+  const upload = await uploadedFile(c, IMPORT_LIMITS.xmlBytes)
+  if ("response" in upload) return upload.response
+
+  let statements: ParsedStatement[]
+  try {
+    statements = parseMt940(await upload.file.text())
+  } catch (err) {
+    return c.json({ error: `Failed to parse MT940: ${(err as Error).message}` }, 422)
+  }
+  const results: Array<ImportResult & { filename: string }> = []
+  const errors: Array<{ filename: string; error: string }> = []
+  for (const st of statements) {
+    try {
+      results.push({ filename: st.account.iban, ...(await importStatement(st, user.groups ?? [], user.sub, user.isAdmin)) })
+    } catch (err) {
+      errors.push({ filename: st.account.iban, error: (err as Error).message })
+    }
+  }
+  void runBackgroundJobs("import")
+  return c.json({ results, errors }, 201)
+})
+
+/**
+ * Rows from a CSV file the browser has already read and mapped (every bank lays its CSV out differently), into
+ * an account the user can edit. Re-importing the same file adds nothing: rows dedupe like any import, and
+ * rows that are identical within the file are numbered in `reference` so a second coffee is not dropped.
+ */
+app.post("/csv", bodyLimit({ maxSize: 12 * MB, onError: (c) => c.json({ error: "Too much data in one go" }, 413) }), validateJson(importCsvSchema), async (c) => {
+  const user = c.get("user")
+  if (!user.canImport) return c.json({ error: "Access denied: you do not have permission to import" }, 403)
+  const { accountId, rows } = c.req.valid("json")
+  const account = await db.query.accounts.findFirst({ where: (a, { eq }) => eq(a.id, accountId) })
+  const editable = account && (user.isAdmin || account.ownerSub === user.sub || (await getEditableAccountIds({ groups: user.groups ?? [], sub: user.sub, isAdmin: false })).includes(account.id))
+  if (!account || !editable) return c.json({ error: "Account not found" }, 404)
+
+  const seen = new Map<string, number>()
+  const values = rows.map((r) => {
+    const credit = !r.amount.startsWith("-")
+    const base = {
+      amount: r.amount.replace(/^[-+]/, ""),
+      creditDebitIndicator: credit ? "CRDT" : "DBIT",
+      bookingDate: r.bookingDate,
+      description: r.description || null,
+      counterpartyName: r.counterpartyName || null,
+      counterpartyIban: r.counterpartyIban || null,
+      reference: r.reference || null,
+    }
+    const key = JSON.stringify(base)
+    const n = (seen.get(key) ?? 0) + 1
+    seen.set(key, n)
+    const reference = n > 1 ? `${base.reference ?? ""}#${n}`.trim() : base.reference
+    const row = { ...base, reference }
+    return { ...row, accountId: account.id, currency: account.currency, valueDate: null, importHash: computeImportHash({ ...row, accountIban: account.iban, currency: account.currency }) }
+  })
+
+  let imported = 0
+  for (let i = 0; i < values.length; i += 500) {
+    const inserted = await db.insert(transactions).values(values.slice(i, i + 500)).onConflictDoNothing({ target: transactions.importHash }).returning({ id: transactions.id })
+    imported += inserted.length
+  }
+  if (imported > 0) await applyLabelRules(user.sub, [account.id])
+  void runBackgroundJobs("import")
+  return c.json({ accountIban: account.iban, imported, skipped: rows.length - imported } satisfies ImportResult, 201)
 })
 
 // Manual trigger — useful for re-running on already-imported data
