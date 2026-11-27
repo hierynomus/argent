@@ -5,6 +5,7 @@ import { createCategorySchema } from "@argent/shared"
 import { createCategory, deleteCategory, useCategories, useInvalidate } from "../../api"
 import { Button, Card, ErrorText, Input, LoadingText } from "../../components/ui"
 import { useFormErrors } from "../../lib/validate"
+import LabelRulesCard from "./LabelRulesCard.vue"
 
 /** Settings → Labels: the categories transactions can be tagged with (a name and a colour each). */
 const invalidate = useInvalidate()
@@ -36,6 +37,8 @@ const submit = () => check(createCategorySchema, { name: name.value, color: colo
       <p v-if="errors.name" role="alert" class="text-xs text-red-600 dark:text-red-400 mt-2">{{ errors.name }}</p>
       <ErrorText :error="create.error.value" />
     </Card>
+
+    <LabelRulesCard />
 
     <LoadingText v-if="isLoading" />
     <Card v-else class="divide-y divide-gray-100 dark:divide-gray-800">

@@ -131,7 +131,7 @@ describe("Profile", () => {
 
 describe("Settings", () => {
   test("renders its first tab (the labels)", async () => {
-    const api = mockApi({ "GET /me": me(), "GET /categories": [category()] })
+    const api = mockApi({ "GET /me": me(), "GET /categories": [category()], "GET /label-rules": [] })
     await renderApp(SettingsPage)
     expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument()
     expect(await screen.findByText("Groceries")).toBeInTheDocument()

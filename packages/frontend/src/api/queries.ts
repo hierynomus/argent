@@ -4,6 +4,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/vue-query"
 import { getAccounts, getBalanceHistory } from "./accounts"
 import { getAdminAccounts, getAdminSharing } from "./admin"
 import { getCategories } from "./categories"
+import { getLabelRules } from "./labelRules"
 import { debtApis, type Debt } from "./debts"
 import { equityApi } from "./equity"
 import { pensionsApi } from "./pensions"
@@ -46,6 +47,7 @@ export const useBalanceHistory = (id: MaybeRefOrGetter<string>) =>
   })
 export const useNetWorthHistory = () => useQuery({ queryKey: queryKeys.netWorth, queryFn: getNetWorthHistory })
 export const useCategories = () => useQuery({ queryKey: queryKeys.categories, queryFn: getCategories })
+export const useLabelRules = () => useQuery({ queryKey: queryKeys.labelRules, queryFn: getLabelRules })
 export const useSubscriptions = () => useQuery({ queryKey: queryKeys.subscriptions, queryFn: getSubscriptions })
 
 /** The transactions linked to one subscription; only fetched once `enabled` (e.g. the row is expanded). */
@@ -172,6 +174,8 @@ export function useInvalidate() {
   return {
     accounts: () => and(qc.invalidateQueries({ queryKey: queryKeys.accounts })),
     categories: () => qc.invalidateQueries({ queryKey: queryKeys.categories }),
+    /** rules changed, and maybe the labels of transactions with them */
+    labelRules: () => Promise.all([qc.invalidateQueries({ queryKey: queryKeys.labelRules }), qc.invalidateQueries({ queryKey: queryKeys.transactions })]),
     subscriptions: () => qc.invalidateQueries({ queryKey: queryKeys.subscriptions }),
     transactions: () => and(qc.invalidateQueries({ queryKey: queryKeys.transactions })),
     me: () => qc.invalidateQueries({ queryKey: queryKeys.me }),

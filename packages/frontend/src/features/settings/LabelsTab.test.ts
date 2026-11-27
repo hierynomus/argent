@@ -6,7 +6,7 @@ import LabelsTab from "./LabelsTab.vue"
 
 const setup = async (labels = [category({ id: "c1", name: "Groceries", color: "#00aa00" }), category({ id: "c2", name: "Fun", color: null })], extra: Record<string, any> = {}) => {
   const api = mockApi({
-    "GET /categories": labels, "POST /categories": ({ body }: any) => ({ id: "new", ...body }), "DELETE /categories/:id": respond(204), ...extra,
+    "GET /categories": labels, "GET /label-rules": [], "POST /categories": ({ body }: any) => ({ id: "new", ...body }), "DELETE /categories/:id": respond(204), ...extra,
   })
   return { api, ...await renderApp(LabelsTab) }
 }

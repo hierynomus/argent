@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 import { useMutation } from "@tanstack/vue-query"
 import { hasRealIban, type Category, type TransactionWithDetails } from "@argent/shared"
-import { deleteTransaction, unlinkTransfer, useInvalidate } from "../../api"
+import { createLabelRule, deleteTransaction, unlinkTransfer, useInvalidate } from "../../api"
 import { Button, ConfirmButton, ErrorText } from "../../components/ui"
 import LabelPicker from "./LabelPicker.vue"
 import ManualTransactionForm from "./ManualTransactionForm.vue"
@@ -29,6 +29,24 @@ const remove = useMutation({
     emit("close")
   },
 })
+
+// after labeling: offer a rule for everything from the same counterparty
+const ruleDone = ref("")
+const ruleLabel = computed(() => props.labels.find((l) => l.id === props.tx.categoryId))
+const ruleTarget = computed(() => {
+  const t = props.tx
+  if (t.counterpartyName?.trim()) return { field: "counterpartyName" as const, op: "contains" as const, value: t.counterpartyName.trim(), shown: t.counterpartyName.trim() }
+  if (t.counterpartyIban && hasRealIban({ iban: t.counterpartyIban })) return { field: "counterpartyIban" as const, op: "equals" as const, value: t.counterpartyIban, shown: t.counterpartyIban }
+  return null
+})
+const makeRule = useMutation({
+  mutationFn: () => createLabelRule({ categoryId: props.tx.categoryId!, field: ruleTarget.value!.field, op: ruleTarget.value!.op, value: ruleTarget.value!.value, apply: true }),
+  onSuccess: ({ labeled }) => {
+    invalidate.labelRules()
+    ruleDone.value = labeled > 0 ? `Rule saved, ${labeled} more labeled.` : "Rule saved: new imports will be labeled."
+  },
+})
+watch(() => [props.tx.id, props.tx.categoryId], () => (ruleDone.value = ""))
 
 const onKey = (e: KeyboardEvent) => e.key === "Escape" && emit("close")
 onMounted(() => document.addEventListener("keydown", onKey))
@@ -118,6 +136,11 @@ const DT = "text-gray-500 dark:text-gray-400 font-medium pt-0.5"
         <dt :class="DT">Label</dt>
         <dd>
           <LabelPicker class="w-full" :model-value="tx.categoryId ?? ''" :labels="labels" @update:model-value="(v: string) => emit('label', tx.id, v || null)" />
+          <template v-if="tx.categoryId && ruleTarget">
+            <p v-if="ruleDone" class="text-xs text-green-700 dark:text-green-400 mt-1.5" role="status">{{ ruleDone }}</p>
+            <Button v-else variant="link" size="xs" class="mt-1.5 text-left" :disabled="makeRule.isPending.value" @click="makeRule.mutate()">Always label “{{ ruleTarget.shown }}” as {{ ruleLabel?.name }}</Button>
+            <ErrorText :error="makeRule.error.value" />
+          </template>
         </dd>
       </dl>
     </div>

@@ -18,6 +18,7 @@ export const queryKeys = {
   /** net worth over time: every change to accounts, transactions, portfolios, debts, properties or pensions refreshes it (see `useInvalidate`) */
   netWorth: ["net-worth"] as const,
   categories: ["categories"] as const,
+  labelRules: ["label-rules"] as const,
   subscriptions: ["subscriptions"] as const,
   /** nested under `subscriptions`, so refreshing subscriptions refreshes these too */
   subscriptionTransactions: (id: string) => ["subscriptions", id, "transactions"] as const,
