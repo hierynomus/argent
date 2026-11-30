@@ -12,10 +12,10 @@
   },
   "dependencies": {
     "@argent/shared": "workspace:*",
-    "@tanstack/vue-query": "^5.108.3",
+    "@tanstack/vue-query": "^5.108.4",
     "oidc-client-ts": "^3.5.0",
     "vue": "^3.5.46",
-    "vue-router": "^5.5.1",
+    "vue-router": "^5.5.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -29,7 +29,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.0",
     "vite": "^8",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   }
 }
