@@ -275,17 +275,17 @@ for (const k of kinds) {
 
       test("a part whose rate period ends within three months is highlighted yellowish, with the date", async () => {
         await setup([debt({ parts: [upcoming(inMonths(2), { name: "Soon" }), upcoming(inMonths(8), { id: "part-2", name: "Later" }), part({ id: "part-3", name: "Plain" })] })])
-        const soon = (await screen.findByText("Soon")).closest("tr")!
+        const soon = (await screen.findByText("Soon", { selector: "td, td *" })).closest("tr")!
         expect(soon).toHaveAttribute("data-rate-soon")
         expect(soon.className).toContain("bg-yellow-50")
         expect(within(soon).getByText(/Rate period ends/)).toBeInTheDocument()
-        expect(screen.getByText("Later").closest("tr")).not.toHaveAttribute("data-rate-soon")
-        expect(screen.getByText("Plain").closest("tr")).not.toHaveAttribute("data-rate-soon")
+        expect(screen.getByText("Later", { selector: "td, td *" }).closest("tr")).not.toHaveAttribute("data-rate-soon")
+        expect(screen.getByText("Plain", { selector: "td, td *" }).closest("tr")).not.toHaveAttribute("data-rate-soon")
       })
 
       test("closing a part: pick the day, see what is left, split the remainder, send the new parts", async () => {
         const { api, user } = await setup([debt({ parts: [upcoming("2030-11-01", { name: "Old" })] })])
-        await screen.findByText("Old")
+        await screen.findByText("Old", { selector: "td, td *" })
         await user.click(screen.getByRole("button", { name: "Continue…" }))
         expect(screen.getByLabelText("Closes on")).toHaveValue("2030-11-01") // the end of the rate period
         expect(await screen.findByText(/60\.000,00/)).toBeInTheDocument() // what the server says is left that day
@@ -317,7 +317,7 @@ for (const k of kinds) {
 
       test("new parts that add up to more than what is left cannot be sent", async () => {
         await setup([debt({ parts: [upcoming("2030-11-01", { name: "Old" })] })])
-        await screen.findByText("Old")
+        await screen.findByText("Old", { selector: "td, td *" })
         const user = (await import("@testing-library/user-event")).default.setup()
         await user.click(screen.getByRole("button", { name: "Continue…" }))
         await screen.findByText(/60\.000,00/)
@@ -332,7 +332,7 @@ for (const k of kinds) {
         const closedPart = part({ id: "old", name: "Old", closedOn: "2030-11-01", carriedOver: 60000, currentBalance: 0, monthlyPayment: 0 })
         const child = part({ id: "new", name: "New", continuesPartId: "old", startDate: "2030-11-01" })
         const { api, user } = await setup([debt({ parts: [closedPart, child] })])
-        const row = (await screen.findByText("Old")).closest("tr")!
+        const row = (await screen.findByText("Old", { selector: "td, td *" })).closest("tr")!
         expect(row.className).toContain("opacity-60")
         expect(within(row).getByText(/Closed .*60\.000,00 left/)).toBeInTheDocument()
         expect(within(row).getByText(/continued in New/)).toBeInTheDocument()
@@ -346,7 +346,7 @@ for (const k of kinds) {
 
       test("a viewer gets no Continue or Reopen", async () => {
         await setup([debt({ canEdit: false, parts: [upcoming("2030-11-01", { name: "Old" }), part({ id: "c", name: "Closed", closedOn: "2030-01-01" })] })])
-        await screen.findByText("Old")
+        await screen.findByText("Old", { selector: "td, td *" })
         expect(screen.queryByRole("button", { name: "Continue…" })).toBeNull()
         expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull()
       })

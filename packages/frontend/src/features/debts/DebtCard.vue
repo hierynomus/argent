@@ -11,6 +11,8 @@ import ExtraSavings from "./ExtraSavings.vue"
 import DebtScheduleChart from "./DebtScheduleChart.vue"
 import RepaidStrip from "./RepaidStrip.vue"
 import { repaidSoFar } from "./repaid"
+import MonthlyStrip from "./MonthlyStrip.vue"
+import { monthlySplit } from "./monthly"
 import { sumImpacts } from "./extraSavings"
 import PartRow from "./PartRow.vue"
 
@@ -37,6 +39,7 @@ const showAccess = ref(false)
 const remove = useMutation({ mutationFn: () => debtApis[props.kind].remove(props.debt.id), onSuccess: () => invalidate.debts(props.kind) })
 const savings = computed(() => sumImpacts(props.debt.parts.map((p) => p.extraImpact)))
 const repaid = computed(() => repaidSoFar(props.debt, new Date().toISOString().slice(0, 10)))
+const monthly = computed(() => monthlySplit(props.debt))
 const refresh = () => invalidate.debts(props.kind)
 </script>
 
@@ -60,6 +63,7 @@ const refresh = () => invalidate.debts(props.kind)
 
     <RepaidStrip v-if="repaid" :repaid="repaid" :currency="debt.currency" />
     <ExtraSavings v-if="savings" :impact="savings" :currency="debt.currency" />
+    <MonthlyStrip v-if="monthly" :split="monthly" :currency="debt.currency" />
 
     <DebtScheduleChart v-if="debt.parts.length > 0" :kind="kind" :debt-id="debt.id" :name="debt.name" />
 
