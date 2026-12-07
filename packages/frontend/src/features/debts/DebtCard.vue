@@ -19,16 +19,13 @@ import PartRow from "./PartRow.vue"
 /** One mortgage/loan: totals, its parts, sharing (owner only) and add/delete actions. */
 const props = defineProps<{ kind: DebtKind; debt: Debt }>()
 
-const HEADERS: Array<{ label: string; align: "left" | "right"; srOnly?: boolean }> = [
+const HEADERS: Array<{ label: string; align: "left" | "right" }> = [
   { label: "Name", align: "left" },
   { label: "Type", align: "left" },
-  { label: "Original", align: "right" },
   { label: "Balance", align: "right" },
   { label: "Rate", align: "right" },
   { label: "Monthly", align: "right" },
-  { label: "Term", align: "left" },
   { label: "Progress", align: "left" },
-  { label: "Actions", align: "left", srOnly: true }, // the column of edit/delete buttons has no visible title
 ]
 
 const noun = DEBT_KINDS[props.kind].noun
@@ -62,7 +59,7 @@ const refresh = () => invalidate.debts(props.kind)
     </div>
 
     <RepaidStrip v-if="repaid" :repaid="repaid" :currency="debt.currency" />
-    <ExtraSavings v-if="savings" :impact="savings" :currency="debt.currency" />
+    <ExtraSavings v-if="savings" :impact="savings" :currency="debt.currency" collapsible />
     <MonthlyStrip v-if="monthly" :split="monthly" :currency="debt.currency" />
 
     <DebtScheduleChart v-if="debt.parts.length > 0" :kind="kind" :debt-id="debt.id" :name="debt.name" />
@@ -77,7 +74,7 @@ const refresh = () => invalidate.debts(props.kind)
               class="px-4 py-2 text-xs font-medium text-gray-500 dark:text-gray-400"
               :class="h.align === 'right' ? 'text-right' : 'text-left'"
             >
-              <span :class="h.srOnly && 'sr-only'">{{ h.label }}</span>
+              {{ h.label }}
             </th>
           </tr>
         </thead>

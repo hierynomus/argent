@@ -13,15 +13,20 @@ import RatesPanel from "./RatesPanel.vue"
 import { rateChangeSoon } from "./ratePeriod"
 import TypeBadge from "./TypeBadge.vue"
 
-/** One part of a mortgage/loan as a table row, plus its optional edit row and extra-payments panel. */
+/**
+ * One part of a mortgage/loan as a table row. Clicking it opens what is below: tabs for the extra payments, the
+ * rates and the other details, and the actions (continue, edit, delete) that would otherwise crowd the row.
+ */
 const props = defineProps<{ kind: DebtKind; debt: Debt; part: DebtPart; canEdit: boolean }>()
-const COLUMNS = 9
+const COLUMNS = 6
 
 const invalidate = useInvalidate()
 const { errors, check } = useFormErrors()
-const showPayments = ref(false)
-const showRates = ref(false)
+const open = ref(false)
+type Tab = "payments" | "rates" | "details"
+const tab = ref<Tab>("payments")
 const showContinue = ref(false)
+const showMore = ref(false)
 
 // highlight the row when its fixed-rate period ends within three months: time to get the bank's new offer
 const soon = computed(() => rateChangeSoon(props.part))
@@ -29,6 +34,13 @@ const closed = computed(() => !!props.part.closedOn)
 // the parts that continue this one, and the part this one continues
 const continuedBy = computed(() => props.debt.parts.filter((p) => p.continuesPartId === props.part.id))
 const continues = computed(() => props.debt.parts.find((p) => p.id === props.part.continuesPartId))
+// a closed part has no payments or rates to manage any more
+const TABS = [{ value: "payments", label: "Extra payments" }, { value: "rates", label: "Rates" }, { value: "details", label: "Details" }] as const
+const shownTab = computed<Tab>(() => (closed.value ? "details" : tab.value))
+function toggle() {
+  open.value = !open.value
+  if (!open.value) { showContinue.value = false; showMore.value = false; editing.value = false }
+}
 const reopen = useMutation({
   mutationFn: () => debtApis[props.kind].reopenPart(props.debt.id, props.part.id),
   onSuccess: () => invalidate.debts(props.kind),
@@ -57,6 +69,9 @@ const remove = useMutation({
   onSuccess: () => invalidate.debts(props.kind),
 })
 
+const DT = "text-xs text-gray-500 dark:text-gray-400"
+const DD = "font-medium tabular-nums text-gray-900 dark:text-gray-100"
+
 // an older backend does not send the projection: fall back to the scheduled end
 const projectedEnd = computed(() => props.part.projectedEndDate ?? props.part.endDate)
 
@@ -69,20 +84,28 @@ const progressPct = () => {
 
 <template>
   <tr
+    class="cursor-pointer"
     :class="[soon ? 'bg-yellow-50 dark:bg-yellow-900/20 hover:bg-yellow-100/70 dark:hover:bg-yellow-900/30' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50', closed && 'opacity-60']"
     :data-rate-soon="soon || undefined"
+    @click="toggle"
   >
     <td class="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
-      {{ part.name }}
-      <div v-if="soon && part.nextRateChange" class="text-xs font-normal text-yellow-800 dark:text-yellow-300">Rate period ends {{ fmtDate(part.nextRateChange.effectiveDate) }}</div>
-      <div v-if="closed" class="text-xs font-normal text-gray-500 dark:text-gray-400">
-        Closed {{ fmtDate(part.closedOn!) }}<template v-if="part.carriedOver != null">, {{ fmtCur(part.carriedOver, debt.currency) }} left</template>
-        <template v-if="continuedBy.length > 0"> → continued in {{ continuedBy.map((p) => p.name).join(", ") }}</template>
+      <div class="flex items-start gap-2">
+        <button type="button" class="mt-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200" :aria-expanded="open" :aria-label="`${open ? 'Hide' : 'Show'} ${part.name}`" @click.stop="toggle">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="transition-transform" :class="open && 'rotate-90'"><polyline points="9 18 15 12 9 6" /></svg>
+        </button>
+        <div>
+          {{ part.name }}
+          <div v-if="soon && part.nextRateChange" class="text-xs font-normal text-yellow-800 dark:text-yellow-300">Rate period ends {{ fmtDate(part.nextRateChange.effectiveDate) }}</div>
+          <div v-if="closed" class="text-xs font-normal text-gray-500 dark:text-gray-400">
+            Closed {{ fmtDate(part.closedOn!) }}<template v-if="part.carriedOver != null">, {{ fmtCur(part.carriedOver, debt.currency) }} left</template>
+            <template v-if="continuedBy.length > 0"> → continued in {{ continuedBy.map((p) => p.name).join(", ") }}</template>
+          </div>
+          <div v-if="continues" class="text-xs font-normal text-gray-500 dark:text-gray-400">Continues {{ continues.name }}</div>
+        </div>
       </div>
-      <div v-if="continues" class="text-xs font-normal text-gray-500 dark:text-gray-400">Continues {{ continues.name }}</div>
     </td>
     <Td><TypeBadge :type="part.type" /></Td>
-    <td class="px-4 py-3 text-sm text-right tabular-nums text-gray-600 dark:text-gray-400">{{ fmtCur(parseFloat(part.principal), debt.currency) }}</td>
     <td class="px-4 py-3 text-sm text-right tabular-nums font-semibold text-gray-900 dark:text-gray-100">{{ fmtCur(part.currentBalance, debt.currency) }}</td>
     <td class="px-4 py-3 text-sm text-right tabular-nums text-gray-600 dark:text-gray-400">{{ fmtRate(part.currentRate?.annualInterestRate ?? part.annualInterestRate) }}<span v-if="(part.currentRate?.rateType ?? part.rateType) === 'effective'" class="ml-1 text-xs text-gray-400 dark:text-gray-500" title="Effective annual rate">eff.</span>
       <div v-if="part.nextRateChange" class="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap" :title="`The rate changes on ${fmtDate(part.nextRateChange.effectiveDate)}; the payment shown is for the current rate`">→ {{ fmtRate(part.nextRateChange.annualInterestRate) }} from {{ fmtMonthYear(part.nextRateChange.effectiveDate) }}</div>
@@ -91,10 +114,7 @@ const progressPct = () => {
       <span class="font-medium">{{ fmtCur(part.monthlyPayment, debt.currency) }}</span>
       <span class="text-xs text-gray-400 dark:text-gray-500 ml-1">/mo</span>
     </td>
-    <td class="px-4 py-3 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
-      <span class="text-gray-400 dark:text-gray-500">{{ fmtMonthYear(part.startDate) }}</span>{{ " → " }}<span :title="projectedEnd !== part.endDate ? `Scheduled end: ${fmtMonthYear(part.endDate)}` : undefined">{{ fmtMonthYear(projectedEnd) }}</span>
-    </td>
-    <td class="px-4 py-3 w-32">
+    <td class="px-4 py-3 w-40">
       <div class="flex items-center gap-2">
         <div class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
           <div class="h-full bg-indigo-500 rounded-full" :style="{ width: `${progressPct()}%` }" />
@@ -102,19 +122,25 @@ const progressPct = () => {
         <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">{{ part.monthsRemaining }}mo</span>
       </div>
     </td>
-    <Td align="right">
-      <div class="flex items-center justify-end gap-2">
-        <Button v-if="!closed" variant="link" size="xs" title="Extra payments" @click="showPayments = !showPayments">{{ showPayments ? "Hide" : "Payments" }}</Button>
-        <Button v-if="!closed" variant="link" size="xs" title="Interest rate over time" @click="showRates = !showRates">{{ showRates ? "Hide rates" : "Rates" }}</Button>
-        <Button v-if="canEdit && !closed" variant="link" size="xs" title="Close this part and continue what is left in new parts" @click="showContinue = !showContinue">{{ showContinue ? "Hide" : "Continue…" }}</Button>
-        <ConfirmButton v-if="canEdit && closed" label="Reopen" @confirm="reopen.mutate()" />
-        <template v-if="canEdit">
-          <Button variant="muted-link" size="xs" @click="editing = !editing">Edit</Button>
-          <!-- keyed on `editing` so opening the edit form also dismisses a pending delete confirmation -->
-          <ConfirmButton :key="String(editing)" label="Delete" @start="editing = false" @confirm="remove.mutate()" />
-        </template>
+  </tr>
+
+  <tr v-if="open" class="bg-gray-50 dark:bg-gray-800/50">
+    <td :colspan="COLUMNS" class="px-4 pt-3 pb-1">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl v-if="!closed" v-model="tab" :options="TABS" padding="px-3 py-1" />
+        <span v-else class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Details</span>
+        <div class="flex items-center gap-3">
+          <Button v-if="canEdit && !closed" variant="link" size="xs" title="Close this part and continue what is left in new parts" @click="showContinue = !showContinue">{{ showContinue ? "Hide continue" : "Continue…" }}</Button>
+          <ConfirmButton v-if="canEdit && closed" label="Reopen" @confirm="reopen.mutate()" />
+          <template v-if="canEdit">
+            <Button variant="muted-link" size="xs" @click="editing = !editing">Edit</Button>
+            <button type="button" class="px-1.5 rounded-sm text-gray-400 hover:text-gray-700 hover:bg-gray-200 dark:hover:text-gray-200 dark:hover:bg-gray-700" aria-label="More actions" :aria-expanded="showMore" @click="showMore = !showMore">⋯</button>
+            <!-- keyed on `editing` so opening the edit form also dismisses a pending delete confirmation -->
+            <ConfirmButton v-if="showMore" :key="String(editing)" label="Delete" @start="editing = false" @confirm="remove.mutate()" />
+          </template>
+        </div>
       </div>
-    </Td>
+    </td>
   </tr>
 
   <tr v-if="editing && canEdit" class="bg-indigo-50 dark:bg-indigo-950/30">
@@ -133,21 +159,27 @@ const progressPct = () => {
     </Td>
   </tr>
 
-  <tr v-if="showContinue && canEdit && !closed">
+  <tr v-if="open && showContinue && canEdit && !closed">
     <td :colspan="COLUMNS" class="p-0">
       <ContinuePartPanel :kind="kind" :debt="debt" :part="part" @done="showContinue = false" />
     </td>
   </tr>
 
-  <tr v-if="showRates">
+  <tr v-if="open">
     <td :colspan="COLUMNS" class="p-0">
-      <RatesPanel :kind="kind" :debt="debt" :part="part" :can-edit="canEdit" />
-    </td>
-  </tr>
-
-  <tr v-if="showPayments">
-    <td :colspan="COLUMNS" class="p-0">
-      <ExtraPaymentsPanel :kind="kind" :debt="debt" :part="part" :can-edit="canEdit" />
+      <RatesPanel v-if="shownTab === 'rates'" :kind="kind" :debt="debt" :part="part" :can-edit="canEdit" />
+      <ExtraPaymentsPanel v-else-if="shownTab === 'payments'" :kind="kind" :debt="debt" :part="part" :can-edit="canEdit" />
+      <dl v-else class="grid grid-cols-2 sm:grid-cols-4 gap-4 px-4 py-3 bg-gray-50 dark:bg-gray-800/50 text-sm">
+        <div><dt :class="DT">Borrowed</dt><dd :class="DD">{{ fmtCur(parseFloat(part.principal), debt.currency) }}</dd></div>
+        <div><dt :class="DT">Start</dt><dd :class="DD">{{ fmtDate(part.startDate) }}</dd></div>
+        <div v-if="part.firstPaymentDate"><dt :class="DT">First payment</dt><dd :class="DD">{{ fmtDate(part.firstPaymentDate) }}</dd></div>
+        <div>
+          <dt :class="DT">Term</dt>
+          <dd :class="DD">{{ fmtMonthYear(part.startDate) }} → {{ fmtMonthYear(projectedEnd) }}</dd>
+          <dd v-if="projectedEnd !== part.endDate" class="text-xs text-gray-400 dark:text-gray-500">Scheduled end: {{ fmtMonthYear(part.endDate) }}</dd>
+        </div>
+        <div><dt :class="DT">Payments to go</dt><dd :class="DD">{{ part.monthsRemaining }}</dd></div>
+      </dl>
     </td>
   </tr>
 </template>

@@ -59,7 +59,7 @@ describe("debt forms", () => {
 
   test("an extra payment of zero is rejected", async () => {
     const { api, user } = await setup()
-    await user.click(await screen.findByRole("button", { name: "Payments" }))
+    await user.click(await screen.findByRole("button", { name: /^Show (?!details)/ }))
     await user.type(screen.getByLabelText("Date"), "2024-02-01")
     await user.type(screen.getByLabelText(/^Amount/), "0")
     await user.click(screen.getByRole("button", { name: "Add" }))
@@ -69,7 +69,8 @@ describe("debt forms", () => {
 
   test("editing a part: a negative rate is rejected", async () => {
     const { api, user } = await setup()
-    await user.click(await screen.findByRole("button", { name: "Edit" }))
+    await user.click(await screen.findByRole("button", { name: /^Show (?!details)/ }))
+    await user.click(screen.getByRole("button", { name: "Edit" }))
     const rate = screen.getByLabelText("Rate (%)") as HTMLInputElement
     await user.clear(rate)
     await user.type(rate, "-1")

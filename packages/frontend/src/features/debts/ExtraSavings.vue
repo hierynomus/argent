@@ -3,13 +3,17 @@ import { computed } from "vue"
 import type { ExtraPaymentImpact } from "@argent/shared"
 import { fmtCur, fmtDate } from "../../lib/format"
 import { fmtMonths } from "./extraSavings"
+import BannerToggle from "./BannerToggle.vue"
+import { useExpanded } from "./useExpanded"
 
 /**
  * What extra payments have saved against paying as scheduled: the interest saved as the headline, and the
  * interest over the whole term with and without them as two bars on one scale, each split into what has
  * already been paid up to today (dark) and what is still to come (light).
  */
-const props = defineProps<{ impact: ExtraPaymentImpact; currency: string; heading?: string }>()
+const props = defineProps<{ impact: ExtraPaymentImpact; currency: string; heading?: string; collapsible?: boolean }>()
+const { expanded, toggle } = useExpanded("savings")
+const folded = computed(() => !!props.collapsible && !expanded.value)
 
 const money = (n: number) => fmtCur(n, props.currency)
 const scale = computed(() => Math.max(props.impact.interestWithoutExtra, props.impact.interestWithExtra, 1))
@@ -25,7 +29,14 @@ const bars = computed(() => [
 </script>
 
 <template>
-  <section class="grid gap-x-8 gap-y-4 px-6 py-4 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.3fr)] items-center bg-green-50/70 dark:bg-green-950/30 border-b border-green-100 dark:border-green-900" aria-label="Savings from extra payments">
+  <section
+    class="grid gap-x-8 gap-y-4 px-6 items-center bg-green-50/70 dark:bg-green-950/30 border-b border-green-100 dark:border-green-900"
+    :class="[
+      folded ? 'py-2.5 grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[16rem_minmax(0,1fr)_auto]' : 'py-4',
+      !folded && (collapsible ? 'lg:grid-cols-[16rem_minmax(0,1fr)_minmax(0,1.3fr)_auto]' : 'lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.3fr)]'),
+    ]"
+    aria-label="Savings from extra payments"
+  >
     <div class="flex items-center gap-3">
       <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/60 text-green-700 dark:text-green-300 shrink-0" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7" /><polyline points="16 17 22 17 22 11" /></svg>
@@ -36,7 +47,12 @@ const bars = computed(() => [
       </div>
     </div>
 
-    <div class="text-sm text-gray-600 dark:text-gray-300 space-y-1.5">
+    <p v-if="folded" class="order-last col-span-2 lg:order-none lg:col-span-1 text-sm text-gray-600 dark:text-gray-300">
+      <span class="font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ money(impact.totalExtra) }}</span> paid extra ·
+      {{ sooner ? `paid off ${fmtMonths(impact.monthsSaved)} sooner` : "lower payment, same end date" }}
+    </p>
+
+    <div v-if="!folded" class="text-sm text-gray-600 dark:text-gray-300 space-y-1.5">
       <p>
         <span class="font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ money(impact.totalExtra) }}</span> paid extra in {{ impact.count }} {{ impact.count === 1 ? "payment" : "payments" }}<template v-if="perEuro > 0">:
         <span class="whitespace-nowrap">{{ money(perEuro) }} back per {{ money(1) }}</span></template>
@@ -52,7 +68,7 @@ const bars = computed(() => [
       </p>
     </div>
 
-    <div class="space-y-3">
+    <div v-if="!folded" class="space-y-3">
       <div v-for="bar in bars" :key="bar.key">
         <div class="flex items-baseline justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
           <span>{{ bar.label }}</span>
@@ -69,5 +85,7 @@ const bars = computed(() => [
         <p class="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500 tabular-nums">{{ money(bar.paid) }} paid so far · {{ money(Math.max(0, bar.total - bar.paid)) }} to go</p>
       </div>
     </div>
+
+    <BannerToggle v-if="collapsible" :expanded="expanded" what="interest saved" @toggle="toggle" />
   </section>
 </template>

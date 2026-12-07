@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, test } from "vitest"
 import { mockApi, respond } from "../../test/fakeApi"
 import { debt, part } from "../../test/fixtures"
 import { renderApp, screen, waitFor, within } from "../../test/render"
@@ -13,6 +14,7 @@ const kinds = [
 
 for (const k of kinds) {
   describe(`${k.name}s page`, () => {
+    beforeEach(() => localStorage.clear()) // folded banners are remembered
     const setup = async (list: unknown[], extra: Record<string, any> = {}) => {
       const api = mockApi({
         [`GET ${k.base}`]: list,
@@ -161,6 +163,7 @@ for (const k of kinds) {
     test("editing a part shows its term in months and sends the new end date", async () => {
       const { api, user } = await setup([debt({ parts: [part({ startDate: "2020-01-01", endDate: "2050-01-01" })] })])
       await screen.findByText("Part A")
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       await user.click(screen.getByRole("button", { name: "Edit" }))
       const term = screen.getByLabelText("Term (months)") as HTMLInputElement
       expect(term.value).toBe("360")
@@ -180,6 +183,7 @@ for (const k of kinds) {
     test("edits a part (rate shown in %, sent as a fraction)", async () => {
       const { api, user } = await setup([debt()])
       await screen.findByText("Part A")
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       await user.click(screen.getByRole("button", { name: "Edit" }))
       const rate = screen.getByLabelText("Rate (%)") as HTMLInputElement
       expect(rate.value).toBe("3.5000")
@@ -193,6 +197,7 @@ for (const k of kinds) {
     test("the table marks effective rates, and the edit form can switch the rate type", async () => {
       const { api, user } = await setup([debt({ parts: [part({ rateType: "effective" })] })])
       await screen.findByText("Part A")
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.getByTitle("Effective annual rate")).toBeInTheDocument()
       await user.click(screen.getByRole("button", { name: "Edit" }))
       expect(screen.getByRole("button", { name: "Effective" })).toHaveAttribute("aria-pressed", "true")
@@ -202,18 +207,21 @@ for (const k of kinds) {
       expect(api.calls("PATCH", `${k.base}/d1/parts/part-1`)[0].body).toMatchObject({ rateType: "nominal" })
     })
 
-    test("a part paid down early shows its projected end, with the scheduled end as a tooltip", async () => {
+    test("a part paid down early shows its projected end in the details, with the scheduled end", async () => {
       await setup([debt({ parts: [part({ endDate: "2050-01-01", projectedEndDate: "2049-06-01", monthsElapsed: 60, monthsRemaining: 100 })] })])
       await screen.findByText("Part A")
-      const end = screen.getByTitle(/Scheduled end/)
-      expect(end.textContent).toContain("2049")
-      expect(end.getAttribute("title")).toContain("2050")
+      await userEvent.setup().click(screen.getByRole("button", { name: "Show Part A" }))
+      await userEvent.setup().click(screen.getByRole("button", { name: "Details" }))
+      expect(screen.getByText(/→ .*2049/)).toBeInTheDocument()
+      expect(screen.getByText(/Scheduled end: .*2050/)).toBeInTheDocument()
       expect(screen.getByText("100mo")).toBeInTheDocument()
     })
 
     test("deleting a part needs a confirmation", async () => {
       const { api, user } = await setup([debt()])
       await screen.findByText("Part A")
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
+      await user.click(screen.getByRole("button", { name: "More actions" }))
       await user.click(screen.getByRole("button", { name: "Delete" }))
       expect(api.calls("DELETE")).toHaveLength(0) // nothing yet
       await user.click(screen.getByRole("button", { name: "No" }))
@@ -240,6 +248,7 @@ for (const k of kinds) {
       const withRate = debt({ parts: [part({ annualInterestRate: "0.0315", rates: [{ id: "r1", partId: "part-1", effectiveDate: "2038-11-01", annualInterestRate: "0.050000", rateType: "nominal", createdAt: "" }] })] })
       const { api, user } = await setup([withRate])
       await screen.findByText("Part A")
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       await user.click(screen.getByRole("button", { name: "Rates" }))
       expect(screen.getByText("Start (the rate of the part)")).toBeInTheDocument()
       expect(screen.getByText(/Expected: the payment below assumes this rate/)).toBeInTheDocument() // dated in the future
@@ -258,7 +267,7 @@ for (const k of kinds) {
     test("a viewer sees the rate history but cannot change it", async () => {
       await setup([debt({ canEdit: false, parts: [part({ rates: [{ id: "r1", partId: "part-1", effectiveDate: "2030-01-01", annualInterestRate: "0.050000", rateType: "nominal", createdAt: "" }] })] })])
       await screen.findByText("Part A")
-      const { default: userEvent } = await import("@testing-library/user-event")
+      await userEvent.setup().click(screen.getByRole("button", { name: "Show Part A" }))
       await userEvent.setup().click(screen.getByRole("button", { name: "Rates" }))
       expect(screen.queryByLabelText("New rate from")).toBeNull()
       expect(screen.queryByRole("button", { name: "Remove" })).toBeNull()
@@ -286,6 +295,7 @@ for (const k of kinds) {
       test("closing a part: pick the day, see what is left, split the remainder, send the new parts", async () => {
         const { api, user } = await setup([debt({ parts: [upcoming("2030-11-01", { name: "Old" })] })])
         await screen.findByText("Old", { selector: "td, td *" })
+        await user.click(screen.getByRole("button", { name: "Show Old" }))
         await user.click(screen.getByRole("button", { name: "Continue…" }))
         expect(screen.getByLabelText("Closes on")).toHaveValue("2030-11-01") // the end of the rate period
         expect(await screen.findByText(/60\.000,00/)).toBeInTheDocument() // what the server says is left that day
@@ -318,6 +328,7 @@ for (const k of kinds) {
       test("new parts that add up to more than what is left cannot be sent", async () => {
         await setup([debt({ parts: [upcoming("2030-11-01", { name: "Old" })] })])
         await screen.findByText("Old", { selector: "td, td *" })
+        await userEvent.setup().click(screen.getByRole("button", { name: "Show Old" }))
         const user = (await import("@testing-library/user-event")).default.setup()
         await user.click(screen.getByRole("button", { name: "Continue…" }))
         await screen.findByText(/60\.000,00/)
@@ -333,20 +344,22 @@ for (const k of kinds) {
         const child = part({ id: "new", name: "New", continuesPartId: "old", startDate: "2030-11-01" })
         const { api, user } = await setup([debt({ parts: [closedPart, child] })])
         const row = (await screen.findByText("Old", { selector: "td, td *" })).closest("tr")!
+        await user.click(screen.getByRole("button", { name: "Show Old" }))
         expect(row.className).toContain("opacity-60")
         expect(within(row).getByText(/Closed .*60\.000,00 left/)).toBeInTheDocument()
         expect(within(row).getByText(/continued in New/)).toBeInTheDocument()
         expect(within(row).queryByRole("button", { name: "Continue…" })).toBeNull()
         expect(within(screen.getByText("New").closest("tr")!).getByText("Continues Old")).toBeInTheDocument()
 
-        await user.click(within(row).getByRole("button", { name: "Reopen" }))
-        await user.click(within(row).getByRole("button", { name: "Sure?" }))
+        await user.click(screen.getByRole("button", { name: "Reopen" }))
+        await user.click(screen.getByRole("button", { name: "Sure?" }))
         await waitFor(() => expect(api.calls("DELETE", `${k.base}/d1/parts/old/close`)).toHaveLength(1))
       })
 
       test("a viewer gets no Continue or Reopen", async () => {
         await setup([debt({ canEdit: false, parts: [upcoming("2030-11-01", { name: "Old" }), part({ id: "c", name: "Closed", closedOn: "2030-01-01" })] })])
         await screen.findByText("Old", { selector: "td, td *" })
+        await userEvent.setup().click(screen.getByRole("button", { name: "Show Old" }))
         expect(screen.queryByRole("button", { name: "Continue…" })).toBeNull()
         expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull()
       })
@@ -354,6 +367,7 @@ for (const k of kinds) {
       test("how an annuity is recalculated at a reset is a setting in the Rates panel", async () => {
         const { api, user } = await setup([debt({ parts: [part({ type: "annuity" })] })])
         await screen.findByText("Part A")
+        await user.click(screen.getByRole("button", { name: "Show Part A" }))
         await user.click(screen.getByRole("button", { name: "Rates" }))
         expect(screen.getByRole("button", { name: "Contract term" })).toHaveAttribute("aria-pressed", "true")
         await user.click(screen.getByRole("button", { name: "Remaining term" }))
@@ -382,7 +396,7 @@ for (const k of kinds) {
     test("an extra payment can lower the payment instead of shortening the term", async () => {
       const { api, user } = await setup([debt({ parts: [part({ type: "annuity" })] })])
       await screen.findByText("Part A")
-      await user.click(screen.getByRole("button", { name: "Payments" }))
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.getByRole("button", { name: "Shorten the term" })).toHaveAttribute("aria-pressed", "true") // the default
       await user.type(screen.getByLabelText("Date"), "2024-02-01")
       await user.type(screen.getByLabelText(/^Amount/), "5000")
@@ -395,7 +409,7 @@ for (const k of kinds) {
     test("an interest-only part has nothing to lower: no choice, and none is sent", async () => {
       const { api, user } = await setup([debt({ parts: [part({ type: "interest_only" })] })])
       await screen.findByText("Part A")
-      await user.click(screen.getByRole("button", { name: "Payments" }))
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.queryByRole("button", { name: "Lower the payment" })).toBeNull()
       await user.type(screen.getByLabelText("Date"), "2024-02-01")
       await user.type(screen.getByLabelText(/^Amount/), "5000")
@@ -411,7 +425,7 @@ for (const k of kinds) {
       ] })] })
       const { user } = await setup([withBoth])
       await screen.findByText("Part A")
-      await user.click(screen.getByRole("button", { name: "Payments" }))
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.getByText("Lowers the payment")).toBeInTheDocument()
       expect(screen.getByText("Shortens the term")).toBeInTheDocument() // no effect stored: the default
     })
@@ -422,9 +436,12 @@ for (const k of kinds) {
       await screen.findByText("Part A")
       const summary = screen.getAllByLabelText("Savings from extra payments")[0] // the card's headline
       expect(summary).toHaveTextContent(/11\.234,50/)
+      expect(summary).toHaveTextContent("paid off 2 years 2 months sooner") // folded: the headline and one line
+      expect(summary).not.toHaveTextContent("in 2 payments")
+      await user.click(screen.getByRole("button", { name: "Show details: interest saved" }))
       expect(summary).toHaveTextContent("in 2 payments")
       expect(summary).toHaveTextContent(/12\.000,00 paid so far/) // how much of the scheduled interest is behind you
-      await user.click(screen.getByRole("button", { name: "Payments" }))
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       const box = screen.getAllByLabelText("Savings from extra payments")[1]
       expect(box).toHaveTextContent("Paid off 2 years 2 months sooner")
       expect(box).toHaveTextContent(/11\.234,50/) // the headline
@@ -449,7 +466,7 @@ for (const k of kinds) {
     test("no savings box without extra payments", async () => {
       const { user } = await setup([debt()])
       await screen.findByText("Part A")
-      await user.click(screen.getByRole("button", { name: "Payments" }))
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.queryByLabelText("Savings from extra payments")).toBeNull()
     })
 
@@ -457,7 +474,7 @@ for (const k of kinds) {
       const withPayment = debt({ parts: [part({ extraPayments: [{ id: "ep1", partId: "part-1", paymentDate: "2023-05-01", amount: "5000.00", notes: "bonus", createdAt: "" }] })] })
       const { api, user } = await setup([withPayment])
       await screen.findByText("Part A")
-      await user.click(screen.getByRole("button", { name: "Payments" }))
+      await user.click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.getByText("2023-05-01")).toBeInTheDocument()
       expect(screen.getByText("bonus")).toBeInTheDocument()
 
@@ -507,12 +524,14 @@ for (const k of kinds) {
     test("a viewer has no edit controls at all", async () => {
       await setup([debt({ isOwner: false, canEdit: false })])
       await screen.findByText("House")
+      await userEvent.setup().click(screen.getByRole("button", { name: "Show Part A" }))
       expect(screen.getByText("viewer")).toBeInTheDocument()
       for (const name of ["+ Add part", "Edit", "Delete", "Share", k.deleteBtn]) {
         expect(screen.queryByRole("button", { name })).not.toBeInTheDocument()
       }
       // read-only things are still available
-      expect(screen.getByRole("button", { name: "Payments" })).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Extra payments" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "More actions" })).toBeNull()
     })
 
     test("API errors while adding are shown to the user", async () => {
