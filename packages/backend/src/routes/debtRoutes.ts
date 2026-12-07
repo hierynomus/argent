@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { db } from "../db"
 import { mortgages, mortgageParts, mortgageExtraPayments, mortgagePartRates, mortgageMembers } from "../db/schema"
-import { balanceSchedule, computePartState, extraPaymentImpact, instantOf, sumSchedules } from "../services/amortization"
+import { balanceSchedule, computePartState, extraPaymentImpact, instantOf, previewExtraPayment, sumSchedules } from "../services/amortization"
 import { todayIso } from "../lib/dates"
 import { toAccessContext, type AccessContext } from "../services/accessControl"
 import { Decimal, cents } from "../services/money"
@@ -315,6 +315,21 @@ export function debtRoutes(cfg: DebtKindConfig) {
     const deleted = await db.delete(partRates).where(and(eq(partRates.id, rateId), eq(partRates.partId, pid))).returning()
     if (deleted.length === 0) return c.json({ error: "Not found" }, 404)
     return c.body(null, 204)
+  })
+
+  // What an extra payment would do, before it is saved
+  app.post("/:id/parts/:pid/payments/preview", validateJson(createDebtExtraPaymentSchema), async (c) => {
+    const { id: debtId, pid } = c.req.param()
+    if (!(await cfg.canView(toAccessContext(c.get("user")), debtId))) return c.json({ error: "Not found" }, 404)
+    const part = await findPart(debtId, pid)
+    if (!part) return c.json({ error: "Not found" }, 404)
+    if (part.closedOn) return c.json({ error: "This part is closed" }, 409)
+    const body = c.req.valid("json")
+    const [payments, rates] = await Promise.all([
+      db.select().from(extraPayments).where(eq(extraPayments.partId, pid)),
+      db.select().from(partRates).where(eq(partRates.partId, pid)),
+    ])
+    return c.json(previewExtraPayment(part, payments, { paymentDate: body.paymentDate, amount: body.amount, effect: body.effect }, new Date(), rates))
   })
 
   // Add extra payment to a part

@@ -1,6 +1,6 @@
 import type {
   AddMortgageMemberBody, CloseDebtPartBody, CreateDebtRateBody, CreateMortgageBody, CreateMortgageExtraPaymentBody, CreateMortgagePartBody, LoanExtraPayment, LoanMember,
-  LoanPart, LoanWithParts, MortgageExtraPayment, MortgageMember, MortgagePart, MortgageWithParts, PartCarryOver, DebtSchedule, PartPreview, PartRate, PreviewDebtPartBody, UpdateMortgagePartBody,
+  LoanPart, LoanWithParts, MortgageExtraPayment, MortgageMember, MortgagePart, MortgageWithParts, PartCarryOver, DebtSchedule, PartPreview, PartRate, ExtraPaymentPreview, PreviewDebtPartBody, UpdateMortgagePartBody,
 } from "@argent/shared"
 import { http } from "./client"
 import type { DebtKind } from "./keys"
@@ -38,6 +38,8 @@ function debtApi(kind: DebtKind) {
     reopenPart: (id: string, partId: string) => http.delete(`${base}/${id}/parts/${partId}/close`),
     addRate: (id: string, partId: string, body: CreateDebtRatePeriodBody) => http.post<PartRate>(`${base}/${id}/parts/${partId}/rates`, body),
     removeRate: (id: string, partId: string, rateId: string) => http.delete(`${base}/${id}/parts/${partId}/rates/${rateId}`),
+    previewExtraPayment: (id: string, partId: string, body: CreateDebtExtraPaymentBody) =>
+      http.post<ExtraPaymentPreview>(`${base}/${id}/parts/${partId}/payments/preview`, body),
     addExtraPayment: (id: string, partId: string, body: CreateDebtExtraPaymentBody) =>
       http.post<DebtExtraPayment>(`${base}/${id}/parts/${partId}/payments`, body),
     removeExtraPayment: (id: string, partId: string, paymentId: string) =>

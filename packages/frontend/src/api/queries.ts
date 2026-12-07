@@ -5,7 +5,7 @@ import { getAccounts, getBalanceHistory } from "./accounts"
 import { getAdminAccounts, getAdminSharing } from "./admin"
 import { getCategories } from "./categories"
 import { getLabelRules } from "./labelRules"
-import { debtApis, type Debt } from "./debts"
+import { debtApis, type CreateDebtExtraPaymentBody, type Debt } from "./debts"
 import { equityApi } from "./equity"
 import { pensionsApi } from "./pensions"
 import { queryKeys, type DebtKind, type PortfolioKind } from "./keys"
@@ -143,6 +143,17 @@ export const useDebtPartPreview = (kind: DebtKind, body: MaybeRefOrGetter<Previe
     queryFn: ({ queryKey }) => debtApis[kind].previewPart(queryKey[2] as PreviewDebtPartBody),
     enabled: () => toValue(body) !== null,
     placeholderData: (previous) => previous, // keep showing the last numbers while the next ones load
+    retry: false,
+    staleTime: 60 * 1000,
+  })
+
+/** What an extra payment being entered would do (nothing is saved). */
+export const useExtraPaymentPreview = (kind: DebtKind, debtId: string, partId: string, body: MaybeRefOrGetter<CreateDebtExtraPaymentBody | null>, extraCount: MaybeRefOrGetter<number>) =>
+  useQuery({
+    queryKey: computed(() => queryKeys.extraPaymentPreview(kind, debtId, partId, toValue(body) ?? {}, toValue(extraCount))),
+    queryFn: ({ queryKey }) => debtApis[kind].previewExtraPayment(queryKey[3], queryKey[4], queryKey[5] as CreateDebtExtraPaymentBody),
+    enabled: () => toValue(body) !== null,
+    placeholderData: (previous) => previous,
     retry: false,
     staleTime: 60 * 1000,
   })

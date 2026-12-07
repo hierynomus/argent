@@ -355,6 +355,39 @@ for (const kind of ["mortgages", "loans"] as const) {
       expect((await detail(d.id)).parts[0].currentBalance).toBe(120000)
     })
 
+    test("previews what one more extra payment would save, without saving it", async () => {
+      const d = (await create()).body
+      const p = (await post(`${base}/${d.id}/parts`, part({ endDate: "2035-01-01" }))).body
+      const url = `${base}/${d.id}/parts/${p.id}/payments/preview`
+      const body = { paymentDate: "2027-03-01", amount: "10000" }
+
+      const shorten = (await post(url, body)).body
+      expect(shorten.outcome.effect).toBe("shorten_term")
+      expect(shorten.outcome.interestSaved).toBeGreaterThan(0)
+      expect(shorten.outcome.monthsSaved).toBeGreaterThan(0)
+      expect(shorten.outcome.endDate < shorten.current.endDate).toBe(true)
+      expect(shorten.applied).toBe(10000)
+
+      // lowering the payment keeps the end date and saves less interest
+      expect(shorten.alternative.effect).toBe("lower_payment")
+      expect(shorten.alternative.endDate).toBe(shorten.current.endDate)
+      expect(shorten.alternative.monthlyPayment).toBeLessThan(shorten.current.monthlyPayment)
+      expect(shorten.alternative.interestSaved).toBeGreaterThan(0)
+      expect(shorten.alternative.interestSaved).toBeLessThan(shorten.outcome.interestSaved)
+
+      const lower = (await post(url, { ...body, effect: "lower_payment" })).body
+      expect(lower.outcome).toEqual(shorten.alternative)
+
+      // nothing was stored, and more than the balance only repays the balance
+      expect((await detail(d.id)).parts[0].extraPayments).toEqual([])
+      const all = (await post(url, { ...body, amount: "9999999" })).body
+      expect(all.paysOff).toBe(true)
+      expect(all.applied).toBe(all.balanceBefore)
+
+      expect((await post(url, { paymentDate: "x", amount: "1" })).status).toBe(400)
+      expect((await post(`${base}/${d.id}/parts/${NIL}/payments/preview`, body)).status).toBe(404)
+    })
+
     test("a part reports what its extra payments saved, and null without any", async () => {
       const d = (await create()).body
       const p = (await post(`${base}/${d.id}/parts`, part())).body

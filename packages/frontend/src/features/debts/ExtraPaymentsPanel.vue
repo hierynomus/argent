@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from "vue"
+import { computed, reactive } from "vue"
 import { useMutation } from "@tanstack/vue-query"
 import { createDebtExtraPaymentSchema } from "@argent/shared"
 import { debtApis, useInvalidate, type Debt, type DebtKind, type DebtPart } from "../../api"
@@ -8,6 +8,7 @@ import { fmtCur } from "../../lib/format"
 import { useFormErrors } from "../../lib/validate"
 import { DEBT_KINDS } from "./config"
 import ExtraSavings from "./ExtraSavings.vue"
+import ExtraPaymentPreview from "./ExtraPaymentPreview.vue"
 
 /** The extra (early) repayments of one part: list, remove, and a form to record another. */
 const props = defineProps<{ kind: DebtKind; debt: Debt; part: DebtPart; canEdit: boolean }>()
@@ -20,6 +21,12 @@ const form = reactive({ paymentDate: "", amount: "", notes: "", effect: "shorten
 // an interest-only part has no installment to lower: the choice only exists for the others
 const choosesEffect = () => props.part.type !== "interest_only"
 const body = () => ({ paymentDate: form.paymentDate, amount: form.amount, effect: choosesEffect() ? form.effect : undefined, notes: form.notes || undefined })
+
+// previewed as soon as date and amount are valid (notes make no difference to the numbers)
+const previewBody = computed(() => {
+  const { notes: _notes, ...rest } = body()
+  return props.canEdit && !props.part.closedOn && createDebtExtraPaymentSchema.safeParse(rest).success ? rest : null
+})
 
 const add = useMutation({
   mutationFn: () => debtApis[props.kind].addExtraPayment(props.debt.id, props.part.id, body()),
@@ -70,6 +77,7 @@ const remove = useMutation({
       </Field>
       <Button :disabled="!form.paymentDate || !form.amount || add.isPending.value" @click="check(createDebtExtraPaymentSchema, body()) && add.mutate()">Add</Button>
     </div>
+    <ExtraPaymentPreview v-if="canEdit" :kind="kind" :debt-id="debt.id" :part-id="part.id" :currency="debt.currency" :body="previewBody" :extra-count="part.extraPayments.length" @choose="(e) => (form.effect = e)" />
     <ErrorText :error="add.error.value ?? remove.error.value" />
   </div>
 </template>

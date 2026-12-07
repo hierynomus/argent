@@ -1,3 +1,4 @@
+import type { ExtraPaymentPreview } from "@argent/shared"
 import { addMonths, daysBetween, monthsBetween, todayIso } from "../lib/dates"
 import { cents, Decimal } from "./money"
 
@@ -401,6 +402,51 @@ export function extraPaymentImpact(part: PartInput, extraPayments: ExtraPayment[
     monthsSaved: Math.max(0, without.paymentsMade - withExtra.paymentsMade),
     endDate: lastDate(withExtra.paymentsMade),
     endDateWithoutExtra: lastDate(without.paymentsMade),
+  }
+}
+
+/**
+ * What one more extra payment would do, on top of those already recorded (future-dated ones included): the part
+ * is run to its end with and without it. The payment is shown as chosen (`extra.effect`) and, for a part that has
+ * an installment to lower, the other way round too, so the two can be compared.
+ */
+export function previewExtraPayment(part: PartInput, existing: ExtraPayment[], extra: ExtraPayment, asOf: Date = new Date(), rateChanges: RateChange[] = []): ExtraPaymentPreview {
+  const horizon = instantOf(addMonths(part.endDate, 2))
+  const today = todayIso(asOf)
+  // the installment is read from the moment the payment is in (today for one made in the past)
+  const readAt = instantOf(extra.paymentDate > today ? extra.paymentDate : today)
+  const lastDate = (n: number) => (n <= 0 ? part.startDate : part.firstPaymentDate ? addMonths(part.firstPaymentDate, n - 1) : addMonths(part.startDate, n))
+  const run = (extras: ExtraPayment[]) => {
+    const full = simulatePart(part, extras, horizon, rateChanges)
+    return {
+      interestTotal: full.interestPaid,
+      payments: full.paymentsMade,
+      endDate: lastDate(full.paymentsMade),
+      monthlyPayment: simulatePart(part, extras, readAt, rateChanges).monthlyPayment,
+    }
+  }
+  const base = run(existing)
+  const balanceBefore = simulatePart(part, existing.filter((e) => e.paymentDate <= extra.paymentDate), instantOf(extra.paymentDate), rateChanges).currentBalance
+  const outcome = (effect: "shorten_term" | "lower_payment") => {
+    const next = run([...existing, { ...extra, effect }])
+    return {
+      effect,
+      interestTotal: next.interestTotal,
+      endDate: next.endDate,
+      monthlyPayment: next.monthlyPayment,
+      interestSaved: cents(new Decimal(base.interestTotal).minus(next.interestTotal)),
+      monthsSaved: Math.max(0, base.payments - next.payments),
+    }
+  }
+  const chosen = part.type !== "interest_only" && extra.effect === "lower_payment" ? "lower_payment" : "shorten_term"
+  const amount = parseFloat(extra.amount)
+  return {
+    balanceBefore,
+    applied: cents(Math.min(amount, balanceBefore)),
+    paysOff: balanceBefore > 0 && amount >= balanceBefore,
+    current: { interestTotal: base.interestTotal, endDate: base.endDate, monthlyPayment: base.monthlyPayment },
+    outcome: outcome(chosen),
+    alternative: part.type === "interest_only" ? null : outcome(chosen === "shorten_term" ? "lower_payment" : "shorten_term"),
   }
 }
 

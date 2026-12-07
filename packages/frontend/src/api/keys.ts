@@ -54,6 +54,8 @@ export const queryKeys = {
   /** what is left of a part on a day (under `debts`: saving or closing a part refreshes it) */
   debtCarryOver: (kind: DebtKind, debtId: string, partId: string, date: string) => ["debts", kind, "carry-over", debtId, partId, date] as const,
   /** the preview of a part being entered (not under `debts`: it is not data, saving a part must not refresh it) */
+  /** `extraCount`: a recorded or removed payment changes what the next one would do */
+  extraPaymentPreview: (kind: DebtKind, debtId: string, partId: string, body: object, extraCount: number) => ["debtPartPreview", kind, "extra", debtId, partId, body, extraCount] as const,
   debtPartPreview: (kind: DebtKind, body: object) => ["debtPartPreview", kind, body] as const,
 
   adminAccounts: ["admin", "accounts"] as const,

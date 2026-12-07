@@ -495,6 +495,30 @@ export interface ExtraPaymentImpact {
   endDateWithoutExtra: string
 }
 
+export interface ExtraPaymentOutcome {
+  effect: "shorten_term" | "lower_payment"
+  /** interest over the whole life of the part with this payment */
+  interestTotal: number
+  endDate: string
+  monthlyPayment: number
+  /** compared with not making the payment */
+  interestSaved: number
+  monthsSaved: number
+}
+
+/** What an extra payment that has not been saved yet would do. */
+export interface ExtraPaymentPreview {
+  balanceBefore: number
+  /** what of the amount would actually go to the balance */
+  applied: number
+  paysOff: boolean
+  current: { interestTotal: number; endDate: string; monthlyPayment: number }
+  /** with the chosen effect */
+  outcome: ExtraPaymentOutcome
+  /** the other effect, for comparison; null for an interest-only part */
+  alternative: ExtraPaymentOutcome | null
+}
+
 /** A rate change of a part: from `effectiveDate` on (the end of a fixed-rate period) it runs at this rate. */
 export interface PartRate {
   id: string
