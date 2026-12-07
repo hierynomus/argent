@@ -138,7 +138,8 @@ const SECTION = "pt-5 pb-1"
         </nav>
       </aside>
 
-      <main class="flex-1 overflow-auto p-6">
+      <!-- relative: absolutely positioned bits (e.g. sr-only labels) must scroll with the content, not stretch the page -->
+      <main class="relative flex-1 overflow-auto p-6">
         <div class="max-w-7xl mx-auto"><slot /></div>
       </main>
     </div>
