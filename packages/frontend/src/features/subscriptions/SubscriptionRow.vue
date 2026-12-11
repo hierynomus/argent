@@ -48,12 +48,12 @@ function startEdit() {
         </div>
         <div v-else class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ nameOf(sub) }}</div>
         <div class="font-mono text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{{ matchedOn(sub) }}</div>
-        <div v-if="lateNote(sub)" class="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">{{ lateNote(sub) }}</div>
+        <div v-if="lateNote(sub)" :data-plate="sub.state === 'missed' ? 'alert' : 'warn'" class="w-fit text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">{{ lateNote(sub) }}</div>
       </div>
 
       <div class="font-mono font-medium whitespace-nowrap" :class="amountColor(sub.direction)">{{ amountOf(sub) }}</div>
 
-      <span v-if="sub.intervalLabel" class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-medium border border-indigo-200 dark:border-indigo-800">
+      <span v-if="sub.intervalLabel" data-plate class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-medium border border-indigo-200 dark:border-indigo-800">
         {{ sub.intervalLabel }}
       </span>
 
@@ -65,6 +65,7 @@ function startEdit() {
       </div>
 
       <span
+        data-plate
         class="text-xs px-2 py-0.5 rounded-full font-medium"
         :class="
           sub.isActive

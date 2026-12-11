@@ -108,8 +108,8 @@ const negative = (n: string | number) => Number(n) < 0
               <p v-if="hasRealIban(acc)" class="font-mono text-xs text-gray-400 dark:text-gray-500 truncate">{{ acc.iban }}</p>
               <p v-else class="text-xs text-gray-400 dark:text-gray-500">Entered by hand</p>
             </div>
-            <span v-if="acc.hidden" class="text-xs px-2 py-0.5 rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400">Hidden</span>
-            <span class="text-xs px-2 py-0.5 rounded-full font-medium border" :class="TYPE_BADGE[typeOf(acc)]">{{ TYPE_LABEL[typeOf(acc)] }}</span>
+            <span v-if="acc.hidden" data-plate class="text-xs px-2 py-0.5 rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400">Hidden</span>
+            <span data-plate class="text-xs px-2 py-0.5 rounded-full font-medium border" :class="TYPE_BADGE[typeOf(acc)]">{{ TYPE_LABEL[typeOf(acc)] }}</span>
             <span class="w-32 text-right text-sm font-semibold tabular-nums" :class="negative(acc.balance) ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'">{{ fmtBalance(acc.balance ?? "0", acc.currency) }}</span>
           </RouterLink>
         </li>

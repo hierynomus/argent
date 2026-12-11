@@ -72,7 +72,7 @@ const tableRows = computed(() => {
   <Card class="p-4 mb-4" data-testid="asset-chart">
     <div class="flex items-start justify-between gap-3 flex-wrap mb-3">
       <div>
-        <h2 class="text-base font-semibold text-gray-900 dark:text-gray-100">{{ name }} <span class="font-mono text-sm text-gray-500 dark:text-gray-400">{{ symbol }}</span></h2>
+        <h2 data-chart-title class="text-base font-semibold text-gray-900 dark:text-gray-100">{{ name }} <span class="font-mono text-sm text-gray-500 dark:text-gray-400">{{ symbol }}</span></h2>
         <p v-if="change" class="text-sm mt-0.5">
           <span class="text-gray-500 dark:text-gray-400">{{ RANGE_NAMES[range] }}: </span>
           <span class="font-medium tabular-nums" :class="pnlColor(change.abs)">{{ fmtPct(change.pct) }} ({{ change.abs >= 0 ? "+" : "" }}{{ price(change.abs) }})</span>

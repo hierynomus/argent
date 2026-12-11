@@ -4,6 +4,7 @@ defineProps<{ role: "viewer" | "editor" | string }>()
 
 <template>
   <span
+    data-plate
     class="text-xs px-1.5 py-0.5 rounded-sm font-medium"
     :class="
       role === 'editor'

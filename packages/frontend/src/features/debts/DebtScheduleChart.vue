@@ -22,7 +22,7 @@ const day = (t: number) => fmtDate(new Date(t).toISOString().slice(0, 10))
 <template>
   <div v-if="points.length >= 2" class="px-6 py-4 border-b border-gray-100 dark:border-gray-800">
     <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-      <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300">Balance over time</h3>
+      <h3 data-chart-title class="text-sm font-medium text-gray-700 dark:text-gray-300">Balance over time</h3>
       <p class="text-xs text-gray-400 dark:text-gray-500">
         <span class="inline-block w-4 border-t-2 border-indigo-600 dark:border-indigo-400 align-middle mr-1" />paid so far
         <span class="inline-block w-4 border-t-2 border-dashed border-indigo-600 dark:border-indigo-400 align-middle ml-3 mr-1" />projection

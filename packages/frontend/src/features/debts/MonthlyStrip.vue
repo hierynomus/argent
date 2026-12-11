@@ -42,7 +42,7 @@ const DOT = "inline-block w-2 h-2 rounded-full align-baseline mr-1"
           <span><span :class="[DOT, REPAY]" /><span class="tabular-nums font-medium text-gray-800 dark:text-gray-100">{{ money(split.principal) }}</span> repayment</span>
           <span><span :class="[DOT, INTEREST]" /><span class="tabular-nums font-medium text-gray-800 dark:text-gray-100">{{ money(split.interest) }}</span> interest ({{ interestShare(split) }}%)</span>
         </div>
-        <div class="mt-1 flex h-2.5 gap-0.5 rounded-full overflow-hidden" role="img" :aria-label="describe('All parts', split)">
+        <div data-bar class="mt-1 flex h-2.5 gap-0.5 rounded-full overflow-hidden" role="img" :aria-label="describe('All parts', split)">
           <div :class="REPAY" :style="{ width: pct(split.principal, split.payment) }" />
           <div :class="INTEREST" :style="{ width: pct(split.interest, split.payment) }" />
         </div>
@@ -55,7 +55,7 @@ const DOT = "inline-block w-2 h-2 rounded-full align-baseline mr-1"
     <ul v-if="foldable && expanded" class="mt-4 space-y-2" aria-label="Monthly payment per part">
       <li v-for="p in split.parts" :key="p.id" class="grid gap-x-4 gap-y-1 items-center sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]">
         <span class="text-sm text-gray-700 dark:text-gray-300 truncate">{{ p.name }}</span>
-        <div class="flex h-2 gap-0.5" role="img" :aria-label="describe(p.name, p)">
+        <div data-bar class="flex h-2 gap-0.5" role="img" :aria-label="describe(p.name, p)">
           <div v-if="p.principal > 0" :class="[REPAY, 'rounded-l-full', p.interest > 0 ? '' : 'rounded-r-full']" :style="{ width: pct(p.principal, largest) }" />
           <div v-if="p.interest > 0" :class="[INTEREST, 'rounded-r-full', p.principal > 0 ? '' : 'rounded-l-full']" :style="{ width: pct(p.interest, largest) }" />
         </div>

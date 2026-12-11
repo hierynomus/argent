@@ -84,9 +84,9 @@ const detail = (row: { name: string; categoryIds: string[] }) => ({
               <span v-if="change(r.amount, r.previous)" class="ml-2 text-xs" :class="change(r.amount, r.previous)!.up ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'">{{ change(r.amount, r.previous)!.text }}</span>
             </span>
           </div>
-          <div class="relative mt-1 h-2 rounded-full bg-gray-100 dark:bg-gray-800" role="img" :aria-label="`${r.name}: ${fmtCur(r.amount)}, ${fmtCur(r.previous)} ${versus}`">
+          <div data-bar class="relative mt-1 h-2 rounded-full bg-gray-100 dark:bg-gray-800" role="img" :aria-label="`${r.name}: ${fmtCur(r.amount)}, ${fmtCur(r.previous)} ${versus}`">
             <div class="h-2 rounded-full" :class="r.key === 'none' ? 'bg-gray-400 dark:bg-gray-500' : 'bg-indigo-500 dark:bg-indigo-400'" :style="{ width: pct(r.amount), ...(r.color ? { backgroundColor: r.color } : {}) }" />
-            <div v-if="r.previous > 0" class="absolute top-[-2px] h-3 w-0.5 rounded bg-gray-700 dark:bg-gray-200" :style="{ left: pct(r.previous) }" :title="`${versus}: ${fmtCur(r.previous)}`" />
+            <div v-if="r.previous > 0" data-tick class="absolute top-[-2px] h-3 w-0.5 rounded bg-gray-700 dark:bg-gray-200" :style="{ left: pct(r.previous) }" :title="`${versus}: ${fmtCur(r.previous)}`" />
           </div>
         </RouterLink>
       </li>

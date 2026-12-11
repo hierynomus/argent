@@ -40,7 +40,7 @@ const day = (t: number) => fmtDate(new Date(t).toISOString().slice(0, 10))
   <Card v-if="(data?.points.length ?? 0) >= 2" size="xl" class="px-8 py-6" aria-label="Net worth over time">
     <div class="flex flex-wrap items-start justify-between gap-4 mb-3">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Net worth over time</p>
+        <p data-chart-title class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Net worth over time</p>
         <p v-if="change" class="mt-1 text-sm text-gray-500 dark:text-gray-400">
           <span class="text-xl font-bold tabular-nums" :class="pnlColor(change.delta)">{{ change.delta >= 0 ? "+" : "−" }}{{ money(Math.abs(change.delta)) }}</span>
           <span v-if="change.percent !== null" class="ml-1.5 tabular-nums" :class="pnlColor(change.delta)">({{ change.delta >= 0 ? "+" : "−" }}{{ Math.abs(change.percent).toFixed(1) }}%)</span>

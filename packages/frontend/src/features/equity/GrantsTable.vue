@@ -53,7 +53,7 @@ const label = (g: { label: string | null; grantDate: string }) => g.label ?? `Gr
               <td class="px-4 py-2 w-48">
                 <template v-if="g.vestingType === 'time'">
                   <div class="flex items-center gap-2">
-                    <div class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden"><div class="h-full bg-indigo-500 rounded-full" :style="{ width: `${pct(g.vested, parseFloat(g.options))}%` }" /></div>
+                    <div data-bar class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden"><div class="h-full bg-indigo-500 rounded-full" :style="{ width: `${pct(g.vested, parseFloat(g.options))}%` }" /></div>
                     <span class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ fmtMaxDecimals(g.vested, 2) }} vested</span>
                   </div>
                   <div class="text-[11px] text-gray-400 dark:text-gray-500">{{ g.cliffMonths }} mo cliff · {{ g.vestMonths }} mo</div>

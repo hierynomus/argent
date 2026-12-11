@@ -22,7 +22,7 @@ const share = (p: number) => (p >= 10 ? p.toFixed(0) : p >= 1 ? p.toFixed(1) : "
 
 <template>
   <div v-if="slices.length > 0" class="mt-6" aria-label="Assets by class">
-    <div class="flex h-3 gap-0.5 rounded-full overflow-hidden" role="img" :aria-label="`Assets: ${slices.map((s) => `${s.label} ${share(s.percent)}%`).join(', ')}`">
+    <div data-bar class="flex h-3 gap-0.5 rounded-full overflow-hidden" role="img" :aria-label="`Assets: ${slices.map((s) => `${s.label} ${share(s.percent)}%`).join(', ')}`">
       <div v-for="s in slices" :key="s.key" :class="COLOR[s.key]" :style="{ width: `${s.percent}%`, minWidth: '4px' }" :title="`${s.label}: ${fmtCur(s.value)}`" />
     </div>
     <ul class="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">

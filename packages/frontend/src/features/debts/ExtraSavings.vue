@@ -57,7 +57,7 @@ const bars = computed(() => [
         <span class="font-medium tabular-nums text-gray-900 dark:text-gray-100">{{ money(impact.totalExtra) }}</span> paid extra in {{ impact.count }} {{ impact.count === 1 ? "payment" : "payments" }}<template v-if="perEuro > 0">:
         <span class="whitespace-nowrap">{{ money(perEuro) }} back per {{ money(1) }}</span></template>
       </p>
-      <p v-if="sooner" class="inline-flex items-center gap-1.5 rounded-full bg-green-100 dark:bg-green-900/60 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:text-green-200">
+      <p v-if="sooner" data-plate class="inline-flex items-center gap-1.5 rounded-full bg-green-100 dark:bg-green-900/60 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:text-green-200">
         Paid off {{ fmtMonths(impact.monthsSaved) }} sooner
       </p>
       <p v-else class="text-xs text-gray-500 dark:text-gray-400">The payment is lower instead; the end date stays.</p>
@@ -75,6 +75,7 @@ const bars = computed(() => [
           <span class="tabular-nums" :class="bar.value">{{ money(bar.total) }}</span>
         </div>
         <div
+          data-bar
           class="mt-1 flex h-2.5 rounded-full overflow-hidden bg-gray-200/60 dark:bg-gray-700/50"
           role="img"
           :aria-label="`${bar.label}: ${money(bar.total)} in all, ${money(bar.paid)} paid so far`"

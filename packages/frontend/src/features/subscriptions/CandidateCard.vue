@@ -28,7 +28,7 @@ const decide = useMutation({
 
       <div class="font-mono font-medium whitespace-nowrap" :class="amountColor(sub.direction)">{{ amountOf(sub) }}</div>
 
-      <span v-if="sub.intervalLabel" class="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800">
+      <span v-if="sub.intervalLabel" data-plate class="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800">
         {{ sub.intervalLabel }}
       </span>
 

@@ -81,6 +81,8 @@ const todayX = computed(() => (props.projectedFrom !== undefined && props.projec
 const yTicks = computed(() => Array.from({ length: 5 }, (_, i) => domain.value.lo + ((domain.value.hi - domain.value.lo) * i) / 4))
 const xTicks = computed(() => Array.from({ length: 5 }, (_, i) => domain.value.t0 + ((domain.value.t1 - domain.value.t0) * i) / 4))
 
+// the "monitor" backdrop some themes show instead of the plain grid: eight columns of rules and crosses
+const monitorX = Array.from({ length: 9 }, (_, i) => M.left + (innerW * i) / 8)
 const visibleMarkers = computed(() => (props.markers ?? []).filter((m) => m.t >= domain.value.t0 && m.t <= domain.value.t1))
 
 // hover / keyboard
@@ -123,6 +125,7 @@ const tooltipStyle = computed(() => {
 
 <template>
   <div
+    data-chart
     class="relative select-none focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-sm"
     tabindex="0"
     role="group"
@@ -131,10 +134,20 @@ const tooltipStyle = computed(() => {
     @blur="hover = null"
   >
     <svg ref="svg" :viewBox="`0 0 ${W} ${H}`" class="w-full h-auto block" role="img" :aria-label="label" @pointermove="onMove" @pointerleave="hover = null">
+      <g data-monitor class="hidden" aria-hidden="true">
+        <template v-for="(mx, i) in monitorX" :key="i">
+          <line v-if="i % 2 === 0" data-rule :x1="mx" :x2="mx" :y1="M.top" :y2="M.top + innerH" />
+          <template v-else>
+            <path v-for="v in yTicks" :key="v" data-cross :d="`M${mx - 3} ${y(v)}h6M${mx} ${y(v) - 3}v6`" />
+          </template>
+        </template>
+        <path data-axis :d="`M${M.left} ${M.top}V${M.top + innerH}H${W - M.right}`" />
+      </g>
+
       <!-- grid + y axis -->
       <g class="text-[11px]">
         <g v-for="v in yTicks" :key="v">
-          <line :x1="M.left" :x2="W - M.right" :y1="y(v)" :y2="y(v)" class="stroke-gray-200 dark:stroke-gray-800" stroke-width="1" />
+          <line data-gridline :x1="M.left" :x2="W - M.right" :y1="y(v)" :y2="y(v)" class="stroke-gray-200 dark:stroke-gray-800" stroke-width="1" />
           <text :x="M.left - 8" :y="y(v)" text-anchor="end" dominant-baseline="middle" class="fill-gray-500 dark:fill-gray-400">{{ formatValue(v) }}</text>
         </g>
         <text v-for="(t, i) in xTicks" :key="t" :x="x(t)" :y="H - 8" :text-anchor="i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'" class="fill-gray-500 dark:fill-gray-400">{{ formatDate(t) }}</text>
@@ -145,8 +158,8 @@ const tooltipStyle = computed(() => {
         <line :x1="todayX" :x2="todayX" :y1="M.top" :y2="M.top + innerH" class="stroke-gray-300 dark:stroke-gray-600" stroke-width="1" />
         <text :x="todayX + 4" :y="M.top + 10" class="text-[10px] fill-gray-400 dark:fill-gray-500">today</text>
       </g>
-      <path :d="path" fill="none" class="stroke-indigo-600 dark:stroke-indigo-400" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-      <path v-if="dashedPoints.length > 1" :d="dashedPath" fill="none" class="stroke-indigo-600 dark:stroke-indigo-400" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" data-testid="projected-line" />
+      <path data-trace :d="path" fill="none" class="stroke-indigo-600 dark:stroke-indigo-400" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <path v-if="dashedPoints.length > 1" data-trace :d="dashedPath" fill="none" class="stroke-indigo-600 dark:stroke-indigo-400" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" data-testid="projected-line" />
 
       <!-- trades -->
       <g v-for="(m, i) in visibleMarkers" :key="i">

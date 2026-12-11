@@ -43,7 +43,7 @@ const day = (t: number) => fmtDate(new Date(t).toISOString().slice(0, 10))
 <template>
   <div>
     <div class="flex items-center justify-between mb-2">
-      <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300">Valuations</h3>
+      <h3 data-chart-title class="text-sm font-medium text-gray-700 dark:text-gray-300">Valuations</h3>
       <Button v-if="property.canEdit && !adding" variant="link" size="xs" @click="adding = true">+ Add valuation</Button>
     </div>
 

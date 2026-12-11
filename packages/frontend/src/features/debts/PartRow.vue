@@ -96,7 +96,7 @@ const progressPct = () => {
         </button>
         <div>
           {{ part.name }}
-          <div v-if="soon && part.nextRateChange" class="text-xs font-normal text-yellow-800 dark:text-yellow-300">Rate period ends {{ fmtDate(part.nextRateChange.effectiveDate) }}</div>
+          <div v-if="soon && part.nextRateChange" data-plate="warn" class="w-fit text-xs font-normal text-yellow-800 dark:text-yellow-300">Rate period ends {{ fmtDate(part.nextRateChange.effectiveDate) }}</div>
           <div v-if="closed" class="text-xs font-normal text-gray-500 dark:text-gray-400">
             Closed {{ fmtDate(part.closedOn!) }}<template v-if="part.carriedOver != null">, {{ fmtCur(part.carriedOver, debt.currency) }} left</template>
             <template v-if="continuedBy.length > 0"> → continued in {{ continuedBy.map((p) => p.name).join(", ") }}</template>
@@ -116,7 +116,7 @@ const progressPct = () => {
     </td>
     <td class="px-4 py-3 w-40">
       <div class="flex items-center gap-2">
-        <div class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
+        <div data-bar class="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
           <div class="h-full bg-indigo-500 rounded-full" :style="{ width: `${progressPct()}%` }" />
         </div>
         <span class="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">{{ part.monthsRemaining }}mo</span>

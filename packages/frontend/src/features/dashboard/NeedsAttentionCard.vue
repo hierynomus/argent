@@ -39,7 +39,7 @@ const checked = computed(() => sources.every((s) => s.data.value !== undefined))
   <Card v-if="items.length > 0" size="xl" class="overflow-hidden" as="section" aria-label="Needs attention">
     <p class="flex items-center gap-2 px-6 py-3 text-sm font-semibold text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-gray-800">
       Needs attention
-      <span class="rounded-full bg-amber-100 dark:bg-amber-900/50 px-2 text-xs font-semibold text-amber-800 dark:text-amber-300">{{ items.length }}</span>
+      <span data-plate="warn" class="rounded-full bg-amber-100 dark:bg-amber-900/50 px-2 text-xs font-semibold text-amber-800 dark:text-amber-300">{{ items.length }}</span>
     </p>
     <ul class="divide-y divide-gray-50 dark:divide-gray-800/60">
       <li v-for="item in items" :key="item.key + item.to">

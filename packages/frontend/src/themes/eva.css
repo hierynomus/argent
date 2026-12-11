@@ -90,3 +90,45 @@
 :root.eva h1 { color: var(--color-indigo-500); }
 
 :root.eva .font-mono { font-synthesis-weight: none; }
+
+/* ---- status plates (`data-plate`, tone "warn" or "alert"): outlined stamps, filled when it is an alarm */
+:root.eva [data-plate] {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0;
+  padding-inline: 0.375rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+:root.eva [data-plate="warn"] { color: var(--color-indigo-400); }
+:root.eva [data-plate="alert"] { color: #060405; background: var(--color-red-400); border-color: var(--color-red-400); }
+
+/* ---- segmented bars (`data-bar`): gaps drawn over track and fill, so every bar reads as lit blocks */
+:root.eva [data-bar] { position: relative; }
+:root.eva [data-bar], :root.eva [data-bar] > * { border-radius: 0; }
+:root.eva [data-bar]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 5px, var(--color-gray-900) 5px 7px);
+}
+:root.eva [data-bar] > [data-tick] { z-index: 1; }
+
+/* ---- monitor charts: crosses and mint rules instead of the plain grid, a glowing trace, a boxed title */
+:root.eva [data-monitor] { display: inline; fill: none; stroke-width: 1; }
+:root.eva [data-gridline] { display: none; }
+:root.eva [data-rule] { stroke: var(--color-green-400); stroke-opacity: 0.35; }
+:root.eva [data-cross] { stroke: var(--color-green-400); stroke-opacity: 0.55; }
+:root.eva [data-axis] { stroke: var(--color-indigo-500); stroke-width: 1.5; }
+:root.eva [data-trace] { filter: drop-shadow(0 0 3px rgb(240 135 36 / 0.75)); }
+:root.eva [data-chart-title] {
+  width: fit-content;
+  border: 1px solid var(--color-indigo-500);
+  padding: 0.125rem 0.5rem;
+  color: var(--color-indigo-400);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}

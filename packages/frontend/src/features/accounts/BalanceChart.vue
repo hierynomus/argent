@@ -32,7 +32,7 @@ const day = (t: number) => fmtDate(new Date(t).toISOString().slice(0, 10))
 <template>
   <div v-if="hasHistory" class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
     <div class="flex items-center justify-between gap-3 mb-2">
-      <h2 class="text-sm font-medium text-gray-700 dark:text-gray-300">Balance over time</h2>
+      <h2 data-chart-title class="text-sm font-medium text-gray-700 dark:text-gray-300">Balance over time</h2>
       <SegmentedControl v-model="range" :options="RANGES" padding="px-2.5 py-1" />
     </div>
     <LineChart v-if="points.length >= 2" :points="points" :format-value="money" :format-date="day" step :label="`${name} balance, ${RANGE_NAMES[range]}`" />

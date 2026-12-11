@@ -30,7 +30,7 @@ const day = (t: number) => fmtDate(new Date(t).toISOString().slice(0, 10))
 <template>
   <div>
     <div class="flex items-center justify-between mb-2">
-      <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300">Share price</h3>
+      <h3 data-chart-title class="text-sm font-medium text-gray-700 dark:text-gray-300">Share price</h3>
       <Button v-if="plan.canEdit && !adding" variant="link" size="xs" @click="adding = true">+ Add price</Button>
     </div>
     <LineChart v-if="points.length >= 2" :points="points" :format-value="money" :format-date="day" step :label="`${plan.name} share price over time`" />

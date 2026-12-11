@@ -36,6 +36,7 @@ const shown = computed(() => (props.repaid.percent >= 10 || props.repaid.percent
         <span><span class="tabular-nums font-medium text-gray-800 dark:text-gray-100">{{ money(repaid.left) }}</span> left</span>
       </div>
       <div
+        data-bar
         class="mt-1 flex h-2.5 rounded-full overflow-hidden bg-gray-200/70 dark:bg-gray-700/50"
         role="img"
         :aria-label="`${shown}% repaid: ${money(regular)} in installments, ${money(repaid.extra)} in extra payments, ${money(repaid.left)} left`"
