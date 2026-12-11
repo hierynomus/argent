@@ -1,0 +1,80 @@
+/*
+ * "Evangelion" theme: the amber-on-black control room of EVA-UI's Original theme
+ * (https://www.ff.bio/ui/evangelion, MIT), as overrides of Tailwind's palette variables, so no component
+ * needs to know about it. It always comes with the `dark` class, so it builds on the dark styles.
+ * Grey = warm blacks and ink, indigo (the accent) = amber, green = mint, red = vermilion.
+ */
+:root.eva {
+  color-scheme: dark;
+
+  --color-gray-50: #fbf4ec;
+  --color-gray-100: #f4e8dc;
+  --color-gray-200: #e6d3c0;
+  --color-gray-300: #d9c3ad;
+  --color-gray-400: #b09a86;
+  --color-gray-500: #968070;
+  --color-gray-600: #8a5a30;
+  --color-gray-700: #5c3514;
+  --color-gray-800: #2a170b;
+  --color-gray-900: #0f0809;
+  --color-gray-950: #060405;
+
+  --color-indigo-50: #fff3e5;
+  --color-indigo-100: #ffe2c2;
+  --color-indigo-200: #ffcc94;
+  --color-indigo-300: #ffbd73;
+  --color-indigo-400: #ffa23d;
+  --color-indigo-500: #f08724;
+  --color-indigo-600: #f08724;
+  --color-indigo-700: #ff9c3a;
+  --color-indigo-800: #7a400c;
+  --color-indigo-900: #3d2107;
+  --color-indigo-950: #261404;
+
+  --color-green-50: #e9fdf1;
+  --color-green-200: #b4f3ce;
+  --color-green-300: #8aecb3;
+  --color-green-400: #5ee39b;
+  --color-green-500: #38c97b;
+  --color-green-600: #2fb36c;
+  --color-green-700: #8aecb3;
+  --color-green-800: #14552f;
+  --color-green-900: #0c331d;
+  --color-green-950: #072113;
+
+  --color-red-50: #ffeceb;
+  --color-red-200: #ffb4ae;
+  --color-red-300: #ff8a80;
+  --color-red-400: #ff4d42;
+  --color-red-500: #e31c18;
+  --color-red-600: #e31c18;
+  --color-red-700: #ff8a80;
+  --color-red-800: #6e0f08;
+  --color-red-900: #4a0700;
+  --color-red-950: #2b0500;
+
+  /* square corners (`rounded-full` stays round) */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+
+  --font-sans: "Barlow Condensed", "Roboto Condensed", "Archivo Narrow", "Liberation Sans Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+}
+
+/* black ink on amber, and amber hairlines where the dark theme has grey ones */
+:root.eva :is(.bg-indigo-500, .bg-indigo-600) { color: #060405; }
+:root.eva .dark\:border-gray-800 { border-color: rgb(240 135 36 / 0.24); }
+:root.eva .dark\:border-gray-700 { border-color: rgb(240 135 36 / 0.4); }
+:root.eva .dark\:divide-gray-800 > * { border-color: rgb(240 135 36 / 0.18); }
+
+:root.eva :is(h1, h2) {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 12px rgb(240 135 36 / 0.42);
+}
+:root.eva h1 { color: var(--color-indigo-500); }

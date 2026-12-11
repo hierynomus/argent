@@ -164,6 +164,17 @@ describe("Layout: theme", () => {
     await waitFor(() => expect(document.documentElement.classList.contains("dark")).toBe(false))
   })
 
+  test("the Evangelion theme is a dark theme with its own class, removed again by the others", async () => {
+    mockApi({ "GET /me": me({ theme: "eva" }) })
+    const { unmount } = await mount()
+    await waitFor(() => expect(document.documentElement.classList.contains("eva")).toBe(true))
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    unmount()
+    mockApi({ "GET /me": me({ theme: "light" }) })
+    await mount()
+    await waitFor(() => expect(document.documentElement.classList.contains("eva")).toBe(false))
+  })
+
   test("'system' follows the operating system preference", async () => {
     const original = window.matchMedia
     window.matchMedia = ((q: string) => ({ matches: q.includes("dark"), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia

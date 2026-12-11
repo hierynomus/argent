@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./themes/eva.css";
 
 /* Dark mode follows the `dark` class on <html> (Layout/theme), as in Tailwind 3's `darkMode: "class"` */
 @custom-variant dark (&:where(.dark, .dark *));

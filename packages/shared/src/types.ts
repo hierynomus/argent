@@ -158,7 +158,7 @@ export interface UserProfile {
   name: string | null
   isAdmin: boolean
   canImport: boolean
-  theme: "light" | "dark" | "system"
+  theme: "light" | "dark" | "system" | "eva"
 }
 
 export interface Portfolio {

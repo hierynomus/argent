@@ -3,4 +3,4 @@ import { http } from "./client"
 
 export const getMe = () => http.get<UserProfile>("/me")
 
-export const updateMe = (settings: { theme?: "light" | "dark" | "system" }) => http.patch<UserProfile>("/me", settings)
+export const updateMe = (settings: { theme?: UserProfile["theme"] }) => http.patch<UserProfile>("/me", settings)

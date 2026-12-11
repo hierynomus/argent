@@ -4,12 +4,11 @@ import { db } from "../db"
 import { userProfiles } from "../db/schema"
 import type { AuthUser } from "../middleware/auth"
 import { validateJson } from "../middleware/validate"
-import { updateMeSchema } from "@argent/shared"
+import { updateMeSchema, type UserProfile } from "@argent/shared"
 
 const app = new Hono<{ Variables: { user: AuthUser } }>()
 
-const VALID_THEMES = ["light", "dark", "system"] as const
-type Theme = (typeof VALID_THEMES)[number]
+type Theme = UserProfile["theme"]
 
 function meResponse(user: AuthUser, theme: Theme) {
   return {

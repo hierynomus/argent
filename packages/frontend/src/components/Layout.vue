@@ -37,7 +37,8 @@ const prefersDark = ref(query.matches)
 const onSchemeChange = (e: MediaQueryListEvent) => (prefersDark.value = e.matches)
 watchEffect(() => {
   const theme = me.value?.theme ?? "system"
-  document.documentElement.classList.toggle("dark", theme === "dark" || (theme === "system" && prefersDark.value))
+  document.documentElement.classList.toggle("dark", theme === "dark" || theme === "eva" || (theme === "system" && prefersDark.value))
+  document.documentElement.classList.toggle("eva", theme === "eva")
 })
 
 const menuOpen = ref(false)
