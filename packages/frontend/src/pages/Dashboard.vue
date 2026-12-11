@@ -6,6 +6,7 @@ import CashFlowCard from "../features/dashboard/CashFlowCard.vue"
 import LiabilitiesCard from "../features/dashboard/LiabilitiesCard.vue"
 import NetWorthHistoryCard from "../features/dashboard/NetWorthHistoryCard.vue"
 import NetWorthCard from "../features/dashboard/NetWorthCard.vue"
+import NeedsAttentionCard from "../features/dashboard/NeedsAttentionCard.vue"
 import SpendingCard from "../features/dashboard/SpendingCard.vue"
 import SummaryTile from "../features/dashboard/SummaryTile.vue"
 import { assetMix, bankingLabel, summarize, toHoldings, unrealizedLabel } from "../features/dashboard/summarize"
@@ -84,6 +85,8 @@ const tile = (list: unknown[], s: { total: number }) => (list.length === 0 ? "â€
         </template>
       </SummaryTile>
     </div>
+
+    <NeedsAttentionCard />
 
     <NetWorthHistoryCard />
 

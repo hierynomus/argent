@@ -23,6 +23,14 @@ app.get("/", async (c) => {
     .where(inArray(accounts.id, ids))
     .orderBy(accounts.iban)
 
+  // the newest transaction per account: the dashboard notices an account that has not been imported lately
+  const latest = await db
+    .select({ accountId: transactions.accountId, date: sql<string>`MAX(${transactions.bookingDate})::text` })
+    .from(transactions)
+    .where(inArray(transactions.accountId, ids))
+    .groupBy(transactions.accountId)
+  const lastDate = new Map(latest.map((r) => [r.accountId, r.date]))
+
   // Compute balance per account: openingBalance + sum(transactions since openingBalanceDate)
   const accountsWithBalance = await Promise.all(rows.map(async (acc) => {
     const condition = acc.openingBalanceDate
@@ -37,7 +45,7 @@ app.get("/", async (c) => {
       .from(transactions)
       .where(condition)
     const balance = new Decimal(acc.openingBalance ?? "0").plus(row?.txSum ?? "0").toFixed(2)
-    return { ...acc, balance }
+    return { ...acc, balance, lastTransactionDate: lastDate.get(acc.id) ?? null }
   }))
 
   return c.json(accountsWithBalance)

@@ -26,6 +26,8 @@ export interface Account {
   hidden: boolean
   ownerSub: string | null
   createdAt: string
+  /** the booking date of the newest transaction (null: none yet); only the account list sends it */
+  lastTransactionDate?: string | null
 }
 
 /** Manual accounts without an IBAN carry a "manual:<id>" placeholder; show the name only. */

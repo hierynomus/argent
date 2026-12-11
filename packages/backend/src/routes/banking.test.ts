@@ -261,6 +261,14 @@ describe("transactions", () => {
     expect(await found("%")).toBe(0)
   })
 
+  test("the account list says when each account last had a transaction", async () => {
+    const acc = (await post("/accounts", { name: crypto.randomUUID().slice(0, 8), type: "checking" })).body
+    const last = async () => (await get("/accounts")).body.find((a: { id: string }) => a.id === acc.id).lastTransactionDate
+    expect(await last()).toBeNull()
+    for (const bookingDate of ["2025-03-09", "2025-01-02"]) await post("/transactions", { accountId: acc.id, amount: "1.00", direction: "DBIT", bookingDate })
+    expect(await last()).toBe("2025-03-09")
+  })
+
   test("filters by date range, search text and several accounts", async () => {
     const { acc, tag } = await seed()
     expect((await get(`/transactions?accountId=${acc.id}&from=2024-04-05&to=2024-04-15`)).body.data).toHaveLength(1)
