@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Card, Checkbox, Td, Th } from "../../components/ui"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import type { TransactionWithDetails } from "@argent/shared"
 import { fmtSignedAmount } from "../../lib/format"
 import CategoryChip from "./CategoryChip.vue"
@@ -12,8 +12,10 @@ const props = defineProps<{
   openId: string | null
   selectedIds: ReadonlySet<string>
 }>()
-const emit = defineEmits<{ open: [tx: TransactionWithDetails]; toggle: [id: string]; toggleAll: []; openSubscriptions: [] }>()
+const emit = defineEmits<{ open: [tx: TransactionWithDetails]; toggle: [id: string, range: boolean]; toggleAll: []; openSubscriptions: [] }>()
 
+// a checkbox's change event does not say whether Shift was held; the click just before it does
+const shift = ref(false)
 const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r) => props.selectedIds.has(r.id)))
 </script>
 
@@ -39,8 +41,8 @@ const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r)
           :class="[openId === tx.id && 'bg-indigo-50 dark:bg-indigo-950', selectedIds.has(tx.id) && 'bg-indigo-50/60 dark:bg-indigo-950/40']"
           @click="emit('open', tx)"
         >
-          <td class="px-4 py-3 w-10" @click.stop>
-            <Checkbox :aria-label="`Select transaction ${tx.description ?? tx.id}`" :checked="selectedIds.has(tx.id)" @change="emit('toggle', tx.id)" />
+          <td class="px-4 py-3 w-10 select-none" title="Shift-click to select a range" @click.stop="shift = $event.shiftKey">
+            <Checkbox :aria-label="`Select transaction ${tx.description ?? tx.id}`" :checked="selectedIds.has(tx.id)" @change="emit('toggle', tx.id, shift)" />
           </td>
           <td class="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400">{{ tx.bookingDate }}</td>
           <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs max-w-[120px] truncate">{{ tx.account.name ?? tx.account.iban }}</td>

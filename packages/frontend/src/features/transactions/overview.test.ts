@@ -59,7 +59,7 @@ describe("Overview: listing & filtering", () => {
   test("typing in the search box queries the API (and goes back to page 1)", async () => {
     const { api, user } = await setup()
     await screen.findByText("Employer")
-    await user.type(screen.getByLabelText("Search description"), "coffee")
+    await user.type(screen.getByLabelText("Search"), "coffee")
     await waitFor(() => expect(api.calls("GET", "/transactions").some((c) => c.query.search === "coffee" && c.query.page === "1")).toBe(true))
   })
 
@@ -264,5 +264,36 @@ describe("a selection from the spending card", () => {
       expect(last.categoryId).toBe("c1")
       expect(last.categoryIds).toBeUndefined()
     })
+  })
+})
+
+describe("Overview: selection", () => {
+  const box = (name: string) => screen.getByRole("checkbox", { name: `Select transaction ${name}` })
+  const totals = () => screen.getByLabelText("Selection totals")
+
+  test("shows what the selected rows add up to, money out against money in", async () => {
+    const { user } = await setup()
+    await screen.findByText("Employer")
+    await user.click(box("Coffee beans"))
+    expect(totals()).toHaveTextContent(/Total .*-.*12,50/)
+    expect(totals()).not.toHaveTextContent("average")
+    await user.click(box("More coffee"))
+    expect(totals()).toHaveTextContent(/Total .*-.*21,50.*average .*-.*10,75/)
+    await user.click(box("Salary"))
+    expect(totals()).toHaveTextContent(/Total .*\+.*1\.978,50/)
+  })
+
+  test("Shift-click selects, and deselects, everything in between", async () => {
+    const { user } = await setup()
+    await screen.findByText("Employer")
+    await user.click(box("Coffee beans"))
+    await user.keyboard("{Shift>}")
+    await user.click(box("Salary"))
+    expect(box("More coffee")).toBeChecked()
+    expect(screen.getByText("3 selected")).toBeInTheDocument()
+    await user.click(box("More coffee"))
+    await user.keyboard("{/Shift}")
+    expect(box("Salary")).not.toBeChecked()
+    expect(screen.getByText("1 selected")).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { useMutation } from "@tanstack/vue-query"
 import type { TransactionFilters, TransactionWithDetails } from "@argent/shared"
@@ -80,9 +80,25 @@ function changeFilters(patch: Partial<TransactionFilters>) {
   }
   filters.value = { ...filters.value, ...patch, page: 1 }
 }
-function toggleRow(id: string) {
+// every row that has been on screen, so a selection still adds up after paging or filtering
+const seen = ref(new Map<string, TransactionWithDetails>())
+watch(rows, (list) => list.forEach((r) => seen.value.set(r.id, r)), { immediate: true })
+const selectedRows = computed(() => [...selectedIds.value].map((id) => seen.value.get(id)).filter((r) => r !== undefined))
+const hiddenSelected = computed(() => selectedIds.value.size - rows.value.filter((r) => selectedIds.value.has(r.id)).length)
+
+/** Toggles one row; with `range`, every row from the one toggled before it gets the same state. */
+let anchor: string | null = null
+function toggleRow(id: string, range: boolean) {
   const next = new Set(selectedIds.value)
-  if (!next.delete(id)) next.add(id)
+  const select = !next.has(id)
+  const ids = rows.value.map((r) => r.id)
+  const from = range && anchor ? ids.indexOf(anchor) : -1
+  const to = ids.indexOf(id)
+  for (const each of from < 0 ? [id] : ids.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+    if (select) next.add(each)
+    else next.delete(each)
+  }
+  anchor = id
   selectedIds.value = next
 }
 const allOnPageSelected = computed(() => rows.value.length > 0 && rows.value.every((r) => selectedIds.value.has(r.id)))
@@ -121,6 +137,6 @@ const goSubscriptions = () => router.push("/subscriptions")
       @transfer-change="(updated) => { invalidate.transactions(); openTx = updated }"
     />
 
-    <BulkActionBar :rows="rows" :selected-ids="selectedIds" :labels="labels" @clear="selectedIds = new Set()" @subscription-created="goSubscriptions" />
+    <BulkActionBar :rows="selectedRows" :hidden="hiddenSelected" :selected-ids="selectedIds" :labels="labels" @clear="selectedIds = new Set()" @subscription-created="goSubscriptions" />
   </div>
 </template>

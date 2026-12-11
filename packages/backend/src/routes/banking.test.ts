@@ -246,6 +246,21 @@ describe("transactions", () => {
     expect((await get(`/transactions?accountId=${acc.id}&pageSize=9999`)).body.pageSize).toBe(200)
   })
 
+  test("search looks at the name, the IBAN, the reference and the amount as well as the description", async () => {
+    const tag = crypto.randomUUID().slice(0, 8)
+    const acc = (await post("/accounts", { name: tag, type: "checking" })).body
+    const add = (extra: object) => post("/transactions", { accountId: acc.id, amount: "10.00", direction: "DBIT", bookingDate: "2025-03-01", ...extra })
+    await add({ description: "groceries", counterpartyName: `Baker ${tag}` })
+    await add({ description: "rent", amount: "1234.50", counterpartyIban: "NL91ABNA0417164300" })
+    const found = async (search: string) => (await get(`/transactions?accountId=${acc.id}&search=${encodeURIComponent(search)}`)).body.total
+    expect(await found(`baker ${tag}`)).toBe(1)
+    expect(await found("NL91 ABNA 0417")).toBe(1)
+    expect(await found("1.234,50")).toBe(1)
+    expect(await found("-10")).toBe(1)
+    expect(await found("10.01")).toBe(0)
+    expect(await found("%")).toBe(0)
+  })
+
   test("filters by date range, search text and several accounts", async () => {
     const { acc, tag } = await seed()
     expect((await get(`/transactions?accountId=${acc.id}&from=2024-04-05&to=2024-04-15`)).body.data).toHaveLength(1)

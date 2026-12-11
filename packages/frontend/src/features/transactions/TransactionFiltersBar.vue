@@ -10,7 +10,7 @@ const text = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).va
 
 <template>
   <div class="flex gap-3 mb-4 flex-wrap">
-    <Input density="lg" type="text" placeholder="Search description…" aria-label="Search description" class="w-60 rounded-md" @input="emit('change', { search: text($event) })" />
+    <Input density="lg" type="text" placeholder="Search name, text, amount…" aria-label="Search" class="w-64 rounded-md" @input="emit('change', { search: text($event) })" />
     <Input density="lg" type="date" aria-label="From date" class="rounded-md" @input="emit('change', { from: text($event) })" />
     <Input density="lg" type="date" aria-label="To date" class="rounded-md" @input="emit('change', { to: text($event) })" />
     <Select density="lg" aria-label="Label" class="rounded-md" @change="emit('change', { categoryId: text($event) || undefined })">

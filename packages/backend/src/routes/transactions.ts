@@ -7,6 +7,7 @@ import { validateJson, validateQuery } from "../middleware/validate"
 import { updateTransactionSchema, linkTransferSchema, transactionFiltersSchema, transactionSummaryQuerySchema, createTransactionSchema, updateManualTransactionSchema } from "@argent/shared"
 import { runBackgroundJobs } from "../services/backgroundJobs"
 import { getViewableAccountIds, toAccessContext, canEditAccount } from "../services/accessControl"
+import { searchAmount } from "../services/searchAmount"
 
 const app = new Hono<{ Variables: { user: AuthUser } }>()
 
@@ -48,7 +49,15 @@ app.get("/", validateQuery(transactionFiltersSchema), async (c) => {
   if (query.to) conditions.push(lte(transactions.bookingDate, query.to))
   if (query.search) {
     // % and _ in the text are literal characters, not wildcards
-    conditions.push(ilike(transactions.description, `%${query.search.replace(/[\\%_]/g, "\\$&")}%`))
+    const like = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`
+    const amount = searchAmount(query.search)
+    conditions.push(or(
+      ilike(transactions.description, like(query.search)),
+      ilike(transactions.counterpartyName, like(query.search)),
+      ilike(transactions.counterpartyIban, like(query.search.replace(/\s/g, ""))), // IBANs are often written in groups
+      ilike(transactions.reference, like(query.search)),
+      ...(amount ? [eq(transactions.amount, amount)] : []),
+    )!)
   }
 
   const where = and(...conditions)

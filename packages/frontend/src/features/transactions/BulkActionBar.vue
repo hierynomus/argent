@@ -5,16 +5,24 @@ import type { Category, TransactionWithDetails } from "@argent/shared"
 import { createSubscription, updateTransaction, useInvalidate } from "../../api"
 import { Button, ErrorText, Input, vFocus } from "../../components/ui"
 import LabelPicker from "./LabelPicker.vue"
-import { subscriptionTargetOf } from "./bulk"
+import { fmtSignedAmount } from "../../lib/format"
+import { selectionTotals, subscriptionTargetOf } from "./bulk"
 
-/** Floating bar shown while rows are selected: apply a label to all of them, or turn them into a subscription. */
-const props = defineProps<{ rows: TransactionWithDetails[]; selectedIds: ReadonlySet<string>; labels: Category[] }>()
+/**
+ * Floating bar shown while rows are selected: what they add up to, apply a label to all of them, or turn them
+ * into a subscription. `rows` are the selected transactions, including ones no longer on the page.
+ */
+const props = defineProps<{ rows: TransactionWithDetails[]; selectedIds: ReadonlySet<string>; labels: Category[]; hidden?: number }>()
 const emit = defineEmits<{ clear: []; subscriptionCreated: [] }>()
 
 const invalidate = useInvalidate()
 const labelId = ref("")
 const creatingSub = ref(false)
 const subName = ref("")
+
+const totals = computed(() => selectionTotals(props.rows))
+// written like the amounts in the table rows
+const signed = (n: number, currency: string) => fmtSignedAmount(Math.abs(n).toFixed(2), n < 0 ? "DBIT" : "CRDT", currency)
 
 const target = computed(() => subscriptionTargetOf(props.rows, props.selectedIds))
 
@@ -41,6 +49,13 @@ const createSub = useMutation({
 
 <template>
   <div v-if="selectedIds.size > 0" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col gap-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl px-5 py-3">
+    <p v-if="totals.length > 0" class="flex flex-wrap items-baseline gap-x-4 text-xs text-gray-500 dark:text-gray-400" aria-label="Selection totals">
+      <span v-for="t in totals" :key="t.currency">
+        Total <span class="font-mono font-medium text-gray-900 dark:text-gray-100">{{ signed(t.total, t.currency) }}</span>
+        <template v-if="t.count > 1"> · average <span class="font-mono">{{ signed(t.average, t.currency) }}</span></template>
+      </span>
+      <span v-if="hidden">{{ hidden }} not on this page</span>
+    </p>
     <div class="flex items-center gap-3">
       <template v-if="creatingSub && target">
         <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">↻ {{ target.counterpartyName ?? target.counterpartyIban }}</span>
