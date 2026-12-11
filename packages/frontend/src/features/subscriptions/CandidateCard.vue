@@ -4,8 +4,8 @@ import { useMutation } from "@tanstack/vue-query"
 import type { Subscription } from "@argent/shared"
 import { updateSubscription, useInvalidate } from "../../api"
 import { Button, ErrorText } from "../../components/ui"
-import { fmtBalance } from "../../lib/format"
 import LinkedTransactions from "./LinkedTransactions.vue"
+import { amountColor, amountOf, matchedOn, nameOf } from "./recurring"
 
 /** A subscription the detector suggests. Confirm it to keep it, or dismiss it (it will not come back). */
 const props = defineProps<{ sub: Subscription }>()
@@ -22,11 +22,11 @@ const decide = useMutation({
   <div class="border border-amber-200 dark:border-amber-800 rounded-lg bg-amber-50 dark:bg-amber-950/30 overflow-hidden">
     <div class="px-5 py-4 flex items-center gap-4 cursor-pointer hover:bg-amber-100/60 dark:hover:bg-amber-900/20 transition-colors" @click="expanded = !expanded">
       <div class="flex-1 min-w-0">
-        <div class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ sub.name ?? sub.counterpartyName ?? sub.counterpartyIban }}</div>
-        <div class="font-mono text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{{ sub.counterpartyIban }}</div>
+        <div class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ nameOf(sub) }}</div>
+        <div class="font-mono text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{{ matchedOn(sub) }}</div>
       </div>
 
-      <div class="text-red-600 dark:text-red-400 font-mono font-medium whitespace-nowrap">{{ fmtBalance(sub.medianAmount, sub.currency) }}</div>
+      <div class="font-mono font-medium whitespace-nowrap" :class="amountColor(sub.direction)">{{ amountOf(sub) }}</div>
 
       <span v-if="sub.intervalLabel" class="text-xs px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800">
         {{ sub.intervalLabel }}

@@ -39,7 +39,7 @@ describe("routing", () => {
     ["/crypto", "Crypto"],
     ["/stocks", "Stocks"],
     ["/metals", "Precious Metals"],
-    ["/subscriptions", "Subscriptions"],
+    ["/subscriptions", "Recurring"],
     ["/profile", "Profile"],
     ["/accounts", "Accounts"],
     ["/settings", "Settings"],

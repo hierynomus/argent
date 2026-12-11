@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNull, isNotNull, sql, count } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, isNotNull, sql } from "drizzle-orm"
 import { db } from "../db"
-import { accounts, subscriptions, transactions } from "../db/schema"
+import { subscriptions, transactions } from "../db/schema"
 import { addDays, daysBetween, todayIso } from "../lib/dates"
+import { counterpartyKey, normalizeMerchant, stepDate, subscriptionKey } from "./recurrence"
 
 export function median(values: number[]): number {
   if (values.length === 0) return 0
@@ -47,7 +48,7 @@ export function computeStatsFromTransactions(txs: Array<{
   const lastTx = txs[txs.length - 1]
   const lastSeenDate = lastTx?.bookingDate ?? null
   const nextExpectedDate =
-    lastSeenDate && intervalDays ? addDays(lastSeenDate, intervalDays) : null
+    lastSeenDate && intervalDays ? stepDate(lastSeenDate, intervalDays, intervalLabel) : null
 
   const daysSinceLast = lastSeenDate
     ? daysBetween(lastSeenDate, todayIso())
@@ -91,174 +92,174 @@ async function dropTransferSubscriptions(): Promise<void> {
   )
 }
 
+type Tx = typeof transactions.$inferSelect
+type Sub = typeof subscriptions.$inferSelect
+
+const amountOf = (t: Tx) => parseFloat(t.amount)
+const within = (amount: number, typical: number, share: number) => Math.abs(amount - typical) <= typical * share
+
+/** Every gap within ±20% of the median (floor: ±5 days); null when irregular. */
+function regularGap(dates: string[]): number | null {
+  const gaps = dates.slice(1).map((d, i) => daysBetween(dates[i], d))
+  const gap = median(gaps)
+  if (gap <= 0) return null
+  const tolerance = Math.max(gap * 0.2, 5)
+  return gaps.every((g) => Math.abs(g - gap) <= tolerance) ? gap : null
+}
+
+/** A recurring pattern in the (date-sorted) transactions with one counterparty, if there is one. */
+function findPattern(txs: Tx[], direction: string, byName: boolean) {
+  if (direction === "CRDT") {
+    // salary and a bonus in the same week are one occurrence; amounts may differ (holiday pay)
+    const occurrences: Array<{ date: string; amount: number }> = []
+    for (const t of txs) {
+      const last = occurrences.at(-1)
+      if (last && daysBetween(last.date, t.bookingDate) <= 5) last.amount = Math.max(last.amount, amountOf(t))
+      else occurrences.push({ date: t.bookingDate, amount: amountOf(t) })
+    }
+    if (occurrences.length < 3) return null
+    const amount = median(occurrences.map((o) => o.amount))
+    if (occurrences.filter((o) => within(o.amount, amount, 0.25)).length < occurrences.length * 0.6) return null
+    const gap = regularGap(occurrences.map((o) => o.date))
+    return gap && gap >= 6 ? { linked: txs, amount, gap } : null
+  }
+
+  const typical = median(txs.map(amountOf))
+  const linked = txs.filter((t) => within(amountOf(t), typical, 0.05))
+  // a shop visited now and then must not qualify: a merchant name needs more evidence than an IBAN
+  if (linked.length < (byName ? 3 : 2) || (byName && linked.length < txs.length * 0.8)) return null
+  const gap = regularGap(linked.map((t) => t.bookingDate))
+  if (!gap || (byName && gap < 6)) return null
+  return { linked, amount: median(linked.map(amountOf)), gap }
+}
+
+const link = (id: string, txs: Tx[]) =>
+  txs.length === 0
+    ? Promise.resolve()
+    : db.update(transactions).set({ subscriptionId: id }).where(inArray(transactions.id, txs.map((t) => t.id)))
+
 /**
- * Detects recurring payment patterns (subscriptions) from DBIT transactions.
+ * Attaches new transactions to a subscription that is already known and moves its dates on. An amount
+ * within ±5% always counts; a bigger change (a price rise, holiday pay) only when it arrives on time.
+ */
+async function follow(sub: Sub, candidates: Tx[]): Promise<void> {
+  const linked = await db.select().from(transactions).where(eq(transactions.subscriptionId, sub.id)).orderBy(asc(transactions.bookingDate))
+  const typical = parseFloat(sub.medianAmount)
+  let last = linked.at(-1)?.bookingDate ?? sub.lastSeenDate
+  const fresh: Tx[] = []
+
+  for (const t of candidates) {
+    const amount = amountOf(t)
+    // one added by hand before any payment has no amount yet: whatever this counterparty sends counts
+    let matches = typical === 0 || within(amount, typical, 0.05)
+    if (!matches && last && sub.intervalDays) {
+      const due = stepDate(last, sub.intervalDays, sub.intervalLabel)
+      const onTime = Math.abs(daysBetween(due, t.bookingDate)) <= Math.max(5, sub.intervalDays * 0.2)
+      matches = onTime && (sub.direction === "CRDT" ? amount >= typical * 0.75 : within(amount, typical, 0.25))
+    }
+    if (!matches) continue
+    fresh.push(t)
+    if (!last || t.bookingDate > last) last = t.bookingDate
+  }
+
+  await link(sub.id, fresh)
+  const all = [...linked, ...fresh].sort((a, b) => a.bookingDate.localeCompare(b.bookingDate))
+  if (all.length === 0) return
+
+  const stats = computeStatsFromTransactions(all)
+  // the interval follows the latest payments while they are regular; a skipped one leaves it as it was
+  const dates = all.map((t) => t.bookingDate).filter((d, i, ds) => i === 0 || daysBetween(ds[i - 1], d) > 5).slice(-3)
+  const gap = dates.length === 3 ? regularGap(dates) : null
+  const intervalDays = gap ? Math.round(gap) : (sub.intervalDays ?? stats.intervalDays)
+  const intervalLabel = gap ? computeIntervalLabel(intervalDays!) : (sub.intervalLabel ?? stats.intervalLabel)
+  const lastSeenDate = all[all.length - 1].bookingDate
+  await db
+    .update(subscriptions)
+    .set({
+      // the last three, so a new price shows
+      medianAmount: median(all.slice(-3).map(amountOf)).toFixed(2),
+      currency: stats.currency,
+      counterpartyName: all[all.length - 1].counterpartyName ?? sub.counterpartyName,
+      intervalDays,
+      intervalLabel,
+      lastSeenDate,
+      nextExpectedDate: intervalDays ? stepDate(lastSeenDate, intervalDays, intervalLabel) : null,
+      // a new payment revives it; a lapse never switches it off here (see `recurringState`)
+      ...(fresh.length > 0 && intervalDays && daysBetween(lastSeenDate, todayIso()) <= intervalDays * 2 ? { isActive: true } : {}),
+    })
+    .where(eq(subscriptions.id, sub.id))
+}
+
+/**
+ * Detects recurring payments and income. Transactions that are not internal transfers are grouped by
+ * account, direction and counterparty (IBAN, else merchant name for card payments).
  *
- * Groups unlinked DBIT transactions by (accountId, counterpartyIban), checks
- * for regularity, and upserts subscription rows. Returns the count of newly
- * created subscriptions.
+ * - Known subscriptions ('candidate' or 'confirmed') get their new transactions and dates; status stays.
+ * - 'dismissed' ones are left alone.
+ * - A new regular pattern becomes a 'candidate' for the user to review.
  *
- * Behaviour:
- * - Skips (accountId, counterpartyIban) pairs that are already 'dismissed'.
- * - Updates stats on existing 'candidate' or 'confirmed' subscriptions without
- *   touching their status.
- * - Creates new subscriptions as 'candidate' so the user can review them.
+ * Returns the number of newly created subscriptions.
  */
 export async function detectSubscriptions(): Promise<number> {
   await dropTransferSubscriptions()
 
-  const ownAccounts = await db.select({ id: accounts.id }).from(accounts)
-  if (ownAccounts.length === 0) return 0
-
-  const ownIds = ownAccounts.map((a) => a.id)
-
-  // Find distinct (accountId, counterpartyIban) groups with ≥2 unlinked DBIT
-  // transactions that aren't internal transfers
-  const groups = await db
-    .select({
-      accountId: transactions.accountId,
-      counterpartyIban: transactions.counterpartyIban,
-      txCount: count(transactions.id),
-    })
+  const open = await db
+    .select()
     .from(transactions)
-    .where(
-      and(
-        eq(transactions.creditDebitIndicator, "DBIT"),
-        isNull(transactions.transferPeerId),
-        isNotNull(transactions.counterpartyIban),
-        inArray(transactions.accountId, ownIds),
-      )
-    )
-    .groupBy(transactions.accountId, transactions.counterpartyIban)
-    .having(sql`count(${transactions.id}) >= 2`)
+    .where(and(isNull(transactions.subscriptionId), isNull(transactions.transferPeerId)))
+    .orderBy(asc(transactions.bookingDate))
+
+  const groups = new Map<string, Tx[]>()
+  for (const t of open) {
+    const key = counterpartyKey(t)
+    if (!key) continue
+    const id = `${t.accountId}|${t.creditDebitIndicator}|${key}`
+    const group = groups.get(id)
+    if (group) group.push(t)
+    else groups.set(id, [t])
+  }
+
+  const known = new Set<string>()
+  for (const sub of await db.select().from(subscriptions)) {
+    const id = `${sub.accountId}|${sub.direction}|${subscriptionKey(sub)}`
+    known.add(id)
+    if (sub.status !== "dismissed") await follow(sub, groups.get(id) ?? [])
+  }
 
   let created = 0
+  for (const [id, txs] of groups) {
+    if (known.has(id) || txs.length < 2) continue
+    const first = txs[0]
+    const direction = first.creditDebitIndicator
+    const byName = !first.counterpartyIban
+    const pattern = findPattern(txs, direction, byName)
+    if (!pattern) continue
 
-  for (const group of groups) {
-    const accountId = group.accountId
-    const counterpartyIban = group.counterpartyIban!
-
-    // Check for an existing subscription record for this pair
-    const [existing] = await db
-      .select({ id: subscriptions.id, status: subscriptions.status })
-      .from(subscriptions)
-      .where(
-        and(
-          eq(subscriptions.accountId, accountId),
-          eq(subscriptions.counterpartyIban, counterpartyIban),
-        )
-      )
-      .limit(1)
-
-    // Skip dismissed pairs — user explicitly doesn't want this as a subscription
-    if (existing?.status === "dismissed") continue
-
-    // Load all matching transactions sorted by bookingDate
-    const txs = await db
-      .select()
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.accountId, accountId),
-          eq(transactions.creditDebitIndicator, "DBIT"),
-          eq(transactions.counterpartyIban, counterpartyIban),
-          isNull(transactions.transferPeerId),
-        )
-      )
-      .orderBy(transactions.bookingDate)
-
-    if (txs.length < 2) continue
-
-    // Filter to ±5% of median amount
-    const amounts = txs.map((t) => parseFloat(t.amount))
-    const medianAmt = median(amounts)
-    const amountFiltered = txs.filter((t) => {
-      const amt = parseFloat(t.amount)
-      return Math.abs(amt - medianAmt) / medianAmt <= 0.05
-    })
-
-    if (amountFiltered.length < 2) continue
-
-    // Compute gaps between consecutive transactions
-    const gaps: number[] = []
-    for (let i = 1; i < amountFiltered.length; i++) {
-      gaps.push(daysBetween(amountFiltered[i - 1].bookingDate, amountFiltered[i].bookingDate))
-    }
-
-    const medianGap = median(gaps)
-    if (medianGap <= 0) continue
-
-    // Check regularity: all gaps within ±20% of median (floor: ±5 days)
-    const tolerance = Math.max(medianGap * 0.2, 5)
-    const isRegular = gaps.every((g) => Math.abs(g - medianGap) <= tolerance)
-
-    if (!isRegular) continue
-
-    // Compute derived fields
-    const medianAmountFinal = median(amountFiltered.map((t) => parseFloat(t.amount)))
-    const lastTx = amountFiltered[amountFiltered.length - 1]
-    const lastSeenDate = lastTx.bookingDate
-    const nextExpectedDate = addDays(lastSeenDate, Math.round(medianGap))
-    const intervalDays = Math.round(medianGap)
+    const lastTx = pattern.linked[pattern.linked.length - 1]
+    const intervalDays = Math.round(pattern.gap)
     const intervalLabel = computeIntervalLabel(intervalDays)
-    const currency = lastTx.currency
-    const counterpartyName = lastTx.counterpartyName ?? amountFiltered[0].counterpartyName
+    const counterpartyName = lastTx.counterpartyName ?? pattern.linked[0].counterpartyName
 
-    // Active if last transaction is within 2× interval
-    const daysSinceLast = daysBetween(lastSeenDate, todayIso())
-    const isActive = daysSinceLast <= intervalDays * 2
-
-    let subscriptionId: string
-
-    if (existing) {
-      subscriptionId = existing.id
-      // Update stats but preserve the existing status (candidate or confirmed)
-      await db
-        .update(subscriptions)
-        .set({
-          medianAmount: medianAmountFinal.toFixed(2),
-          currency,
-          counterpartyName,
-          intervalDays,
-          intervalLabel,
-          nextExpectedDate,
-          lastSeenDate,
-          isActive,
-        })
-        .where(eq(subscriptions.id, subscriptionId))
-    } else {
-      // New pattern — create as 'candidate' for user review
-      const [inserted] = await db
-        .insert(subscriptions)
-        .values({
-          accountId,
-          counterpartyIban,
-          counterpartyName,
-          medianAmount: medianAmountFinal.toFixed(2),
-          currency,
-          intervalDays,
-          intervalLabel,
-          nextExpectedDate,
-          lastSeenDate,
-          isActive,
-          status: "candidate",
-        })
-        .returning({ id: subscriptions.id })
-      subscriptionId = inserted.id
-      created++
-    }
-
-    // Link any unlinked transactions in the filtered set
-    const unlinkedIds = amountFiltered
-      .filter((t) => t.subscriptionId === null)
-      .map((t) => t.id)
-
-    if (unlinkedIds.length > 0) {
-      await db
-        .update(transactions)
-        .set({ subscriptionId })
-        .where(inArray(transactions.id, unlinkedIds))
-    }
+    const [inserted] = await db
+      .insert(subscriptions)
+      .values({
+        accountId: first.accountId,
+        direction,
+        counterpartyIban: first.counterpartyIban,
+        matchName: byName ? normalizeMerchant(first.counterpartyName!) : null,
+        counterpartyName,
+        medianAmount: pattern.amount.toFixed(2),
+        currency: lastTx.currency,
+        intervalDays,
+        intervalLabel,
+        nextExpectedDate: stepDate(lastTx.bookingDate, intervalDays, intervalLabel),
+        lastSeenDate: lastTx.bookingDate,
+        isActive: daysBetween(lastTx.bookingDate, todayIso()) <= intervalDays * 2,
+        status: "candidate",
+      })
+      .returning({ id: subscriptions.id })
+    await link(inserted.id, pattern.linked)
+    created++
   }
 
   return created

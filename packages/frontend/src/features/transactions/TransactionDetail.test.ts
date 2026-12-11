@@ -172,13 +172,13 @@ describe("TransactionDetail: transfers", () => {
 describe("TransactionDetail: subscription", () => {
   test("a transaction that belongs to a subscription links to the subscriptions page and closes the panel", async () => {
     const { onClose, user, router } = await setup(transaction({ subscriptionId: "s1" }))
-    await user.click(screen.getByRole("button", { name: /View subscription/ }))
+    await user.click(screen.getByRole("button", { name: /View recurring/ }))
     expect(onClose).toHaveBeenCalled()
     await waitFor(() => expect(router.currentRoute.value.path).toBe("/subscriptions"))
   })
 
   test("without one there is no such link", async () => {
     await setup(transaction({ subscriptionId: null }))
-    expect(screen.queryByRole("button", { name: /View subscription/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /View recurring/ })).not.toBeInTheDocument()
   })
 })

@@ -48,8 +48,11 @@ export const subscriptions = pgTable("subscriptions", {
     .notNull()
     .references(() => accounts.id),
   name: text("name"),
-  counterpartyIban: text("counterparty_iban").notNull(),
+  /** null for card payments without an IBAN, which are matched on `matchName` */
+  counterpartyIban: text("counterparty_iban"),
+  matchName: text("match_name"),
   counterpartyName: text("counterparty_name"),
+  direction: text("direction").notNull().default("DBIT"), // 'DBIT' (payment) | 'CRDT' (income)
   medianAmount: numeric("median_amount", { precision: 15, scale: 2 }).notNull(),
   currency: text("currency").notNull(),
   intervalDays: integer("interval_days"),

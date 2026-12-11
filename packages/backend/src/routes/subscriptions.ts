@@ -1,11 +1,14 @@
 import { Hono } from "hono"
-import { and, asc, count, desc, eq, inArray, ne, isNull } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, max, ne, isNull } from "drizzle-orm"
 import { db } from "../db"
 import { subscriptions, transactions } from "../db/schema"
 import {
   detectSubscriptions,
   computeStatsFromTransactions,
 } from "../services/subscriptionDetector"
+import { expectedDates, normalizeMerchant, recurringState } from "../services/recurrence"
+import { addDays, todayIso } from "../lib/dates"
+import { groupBy } from "../lib/groupBy"
 import { getViewableAccountIds, toAccessContext, canEditAccount, canViewAccount } from "../services/accessControl"
 import type { UpdateSubscriptionBody, CreateSubscriptionBody } from "@argent/shared"
 import type { AuthUser } from "../middleware/auth"
@@ -27,6 +30,7 @@ app.get("/", async (c) => {
       name: subscriptions.name,
       counterpartyIban: subscriptions.counterpartyIban,
       counterpartyName: subscriptions.counterpartyName,
+      direction: subscriptions.direction,
       medianAmount: subscriptions.medianAmount,
       currency: subscriptions.currency,
       intervalDays: subscriptions.intervalDays,
@@ -49,7 +53,33 @@ app.get("/", async (c) => {
     .groupBy(subscriptions.id)
     .orderBy(desc(subscriptions.isActive), asc(subscriptions.counterpartyName))
 
-  return c.json(rows)
+  const today = todayIso()
+  const imported = await db
+    .select({ accountId: transactions.accountId, until: max(transactions.bookingDate) })
+    .from(transactions)
+    .where(inArray(transactions.accountId, accessibleIds))
+    .groupBy(transactions.accountId)
+  const until = new Map(imported.map((r) => [r.accountId, r.until]))
+
+  const ids = rows.map((r) => r.id)
+  const payments = ids.length === 0 ? [] : await db
+    .select({ subscriptionId: transactions.subscriptionId, date: transactions.bookingDate, amount: transactions.amount })
+    .from(transactions)
+    .where(and(inArray(transactions.subscriptionId, ids), gte(transactions.bookingDate, addDays(today, -400))))
+    .orderBy(asc(transactions.bookingDate))
+  const paymentsOf = groupBy(payments, (p) => p.subscriptionId!)
+
+  return c.json(
+    rows.map((r) => {
+      const state = recurringState(r, until.get(r.accountId) ?? null, today)
+      return {
+        ...r,
+        state,
+        recentPayments: (paymentsOf.get(r.id) ?? []).map(({ date, amount }) => ({ date, amount })),
+        expectedDates: expectedDates(r, state, today),
+      }
+    }),
+  )
 })
 
 // POST /api/subscriptions — manually create a confirmed subscription (or confirm the candidate / dismissed one for the pair)
@@ -59,16 +89,21 @@ app.post("/", validateJson(createSubscriptionSchema), async (c) => {
 
   const body = c.req.valid("json")
   if (!(await canEditAccount(access, body.accountId))) return c.json({ error: "Forbidden" }, 403)
-  const counterpartyIban = body.counterpartyIban.trim()
+  const direction = body.direction ?? "DBIT"
+  const counterpartyIban = body.counterpartyIban?.trim() || null
+  const matchName = counterpartyIban ? null : normalizeMerchant(body.counterpartyName!)
 
-  // Check for existing record with this (accountId, counterpartyIban)
+  // Check for an existing record for this account, direction and counterparty
   const [existing] = await db
     .select()
     .from(subscriptions)
     .where(
       and(
         eq(subscriptions.accountId, body.accountId),
-        eq(subscriptions.counterpartyIban, counterpartyIban),
+        eq(subscriptions.direction, direction),
+        counterpartyIban
+          ? eq(subscriptions.counterpartyIban, counterpartyIban)
+          : and(isNull(subscriptions.counterpartyIban), eq(subscriptions.matchName, matchName!)),
       )
     )
     .limit(1)
@@ -76,24 +111,29 @@ app.post("/", validateJson(createSubscriptionSchema), async (c) => {
   // Only a *confirmed* subscription is a conflict. A detected candidate (or a dismissed one) is promoted
   // to confirmed below — the user asking for this subscription is exactly the confirmation the candidate waits for.
   if (existing?.status === "confirmed") {
-    return c.json({ error: "A subscription for this account + IBAN already exists" }, 409)
+    return c.json({ error: "A subscription for this account + counterparty already exists" }, 409)
   }
 
-  // Find all matching DBIT transactions (for stats + linking)
-  const txs = await db
+  // All matching transactions (for stats + linking)
+  const matching = await db
     .select()
     .from(transactions)
     .where(
       and(
         eq(transactions.accountId, body.accountId),
-        eq(transactions.counterpartyIban, counterpartyIban),
-        eq(transactions.creditDebitIndicator, "DBIT"),
+        counterpartyIban ? eq(transactions.counterpartyIban, counterpartyIban) : isNull(transactions.counterpartyIban),
+        eq(transactions.creditDebitIndicator, direction),
         isNull(transactions.transferPeerId),
       )
     )
     .orderBy(transactions.bookingDate)
+  const txs = matchName
+    ? matching.filter((t) => t.counterpartyName && normalizeMerchant(t.counterpartyName) === matchName)
+    : matching
 
   const stats = computeStatsFromTransactions(txs)
+  // without any payment yet, remember the name that was typed
+  stats.counterpartyName ??= body.counterpartyName ?? null
 
   let subscriptionId: string
 
@@ -114,7 +154,9 @@ app.post("/", validateJson(createSubscriptionSchema), async (c) => {
       .insert(subscriptions)
       .values({
         accountId: body.accountId,
+        direction,
         counterpartyIban,
+        matchName,
         name: body.name ?? null,
         status: "confirmed",
         ...stats,

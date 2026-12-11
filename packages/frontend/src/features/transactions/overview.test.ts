@@ -30,15 +30,21 @@ describe("subscriptionTargetOf", () => {
   const rows = TXS
   test("null when nothing is selected", async () => expect(subscriptionTargetOf(rows, new Set())).toBeNull())
   test("the shared counterparty when all selected rows are payments to the same IBAN on one account", async () => {
-    expect(subscriptionTargetOf(rows, new Set(["t1", "t2"]))).toEqual({ accountId: "a1", counterpartyIban: "NL00ROAS0000000001", counterpartyName: "Roastery" })
+    expect(subscriptionTargetOf(rows, new Set(["t1", "t2"]))).toEqual({ label: "Roastery", body: { accountId: "a1", counterpartyIban: "NL00ROAS0000000001" } })
   })
   test("null when the selection mixes counterparties", async () => expect(subscriptionTargetOf(rows, new Set(["t1", "t3"]))).toBeNull())
   test("null when the selection mixes accounts", async () => {
     const mixed = [transaction({ id: "x", accountId: "a1", counterpartyIban: "NL1" }), transaction({ id: "y", accountId: "a2", counterpartyIban: "NL1" })]
     expect(subscriptionTargetOf(mixed, new Set(["x", "y"]))).toBeNull()
   })
-  test("transfers and rows without an IBAN are not eligible", async () => {
-    const rs = [transaction({ id: "x", counterpartyIban: null }), transaction({ id: "y", counterpartyIban: "NL1", transferPeerId: "z" })]
+  test("card payments without an IBAN are targeted by merchant name; income says so", async () => {
+    const cards = [transaction({ id: "x" }), transaction({ id: "y", counterpartyName: "ROASTERY" })]
+    expect(subscriptionTargetOf(cards, new Set(["x", "y"]))!.body).toEqual({ accountId: "a1", counterpartyName: "Roastery" })
+    const salary = [transaction({ id: "s", creditDebitIndicator: "CRDT", counterpartyIban: "NL1" })]
+    expect(subscriptionTargetOf(salary, new Set(["s"]))!.body).toEqual({ accountId: "a1", counterpartyIban: "NL1", direction: "CRDT" })
+  })
+  test("transfers and rows without any counterparty are not eligible", async () => {
+    const rs = [transaction({ id: "x", counterpartyIban: null, counterpartyName: null }), transaction({ id: "y", counterpartyIban: "NL1", transferPeerId: "z" })]
     expect(subscriptionTargetOf(rs, new Set(["x", "y"]))).toBeNull()
   })
 })
@@ -175,9 +181,9 @@ describe("Overview: selecting and bulk actions", () => {
     await screen.findAllByText("Roastery")
     await user.click(screen.getByLabelText("Select transaction Coffee beans"))
     await user.click(screen.getByLabelText("Select transaction More coffee"))
-    await user.click(screen.getByRole("button", { name: /Create subscription/ }))
+    await user.click(screen.getByRole("button", { name: /Mark as recurring/ }))
     expect(screen.getByText(/↻ Roastery/)).toBeInTheDocument()
-    await user.type(screen.getByLabelText("Subscription name"), "  Coffee club ")
+    await user.type(screen.getByLabelText("Recurring name"), "  Coffee club ")
     await user.click(screen.getByRole("button", { name: "Create" }))
     await waitFor(() => expect(api.calls("POST", "/subscriptions")).toHaveLength(1))
     expect(api.calls("POST", "/subscriptions")[0].body).toEqual({ accountId: "a1", counterpartyIban: "NL00ROAS0000000001", name: "Coffee club" })
@@ -189,14 +195,14 @@ describe("Overview: selecting and bulk actions", () => {
     await screen.findByText("Employer")
     await user.click(screen.getByLabelText("Select transaction Coffee beans"))
     await user.click(screen.getByLabelText("Select transaction Salary"))
-    expect(screen.queryByRole("button", { name: /Create subscription/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Mark as recurring/ })).not.toBeInTheDocument()
   })
 
   test("a failed subscription creation shows the error inline instead of a browser alert", async () => {
     const { user, router } = await setup({ "POST /subscriptions": respond(409, { error: "A subscription for this account + IBAN already exists" }) })
     await screen.findAllByText("Roastery")
     await user.click(screen.getByLabelText("Select transaction Coffee beans"))
-    await user.click(screen.getByRole("button", { name: /Create subscription/ }))
+    await user.click(screen.getByRole("button", { name: /Mark as recurring/ }))
     await user.click(screen.getByRole("button", { name: "Create" }))
     expect(await screen.findByText("A subscription for this account + IBAN already exists")).toBeInTheDocument()
     expect(router.currentRoute.value.path).not.toBe("/subscriptions") // stayed put
@@ -206,8 +212,8 @@ describe("Overview: selecting and bulk actions", () => {
     const { api, user } = await setup()
     await screen.findAllByText("Roastery")
     await user.click(screen.getByLabelText("Select transaction Coffee beans"))
-    await user.click(screen.getByRole("button", { name: /Create subscription/ }))
-    await user.type(screen.getByLabelText("Subscription name"), "x{Escape}")
+    await user.click(screen.getByRole("button", { name: /Mark as recurring/ }))
+    await user.type(screen.getByLabelText("Recurring name"), "x{Escape}")
     expect(screen.getByRole("button", { name: "Apply label" })).toBeInTheDocument()
     expect(api.calls("POST")).toHaveLength(0)
   })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSubscriptionTransactions } from "../../api"
-import { fmtBalance } from "../../lib/format"
+import { fmtSignedAmount } from "../../lib/format"
+import { amountColor } from "./recurring"
 
 /** The payments a subscription was detected from. Loads when first shown. */
 const props = defineProps<{ subscriptionId: string; emptyText: string; dividerClass: string }>()
@@ -14,7 +15,7 @@ const { data: txs, isLoading } = useSubscriptionTransactions(() => props.subscri
     <div v-for="tx in txs" :key="tx.id" class="flex items-center justify-between py-1.5 text-xs">
       <span class="text-gray-500 dark:text-gray-400 w-24 shrink-0">{{ tx.bookingDate }}</span>
       <span class="text-gray-600 dark:text-gray-400 flex-1 truncate px-3">{{ tx.description ?? "—" }}</span>
-      <span class="text-red-600 dark:text-red-400 font-mono font-medium whitespace-nowrap">{{ fmtBalance(tx.amount, tx.currency) }}</span>
+      <span class="font-mono font-medium whitespace-nowrap" :class="amountColor(tx.creditDebitIndicator)">{{ fmtSignedAmount(tx.amount, tx.creditDebitIndicator, tx.currency) }}</span>
     </div>
   </div>
 </template>

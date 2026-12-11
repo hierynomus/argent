@@ -126,8 +126,11 @@ export interface Subscription {
   id: string
   accountId: string
   name: string | null
-  counterpartyIban: string
+  /** null for card payments without an IBAN (matched on the merchant name) */
+  counterpartyIban: string | null
   counterpartyName: string | null
+  /** DBIT is a recurring payment, CRDT recurring income */
+  direction: "DBIT" | "CRDT"
   medianAmount: string
   currency: string
   intervalDays: number | null
@@ -138,7 +141,16 @@ export interface Subscription {
   status: "candidate" | "confirmed" | "dismissed"
   createdAt: string
   transactionCount?: number
+  /** the following three are sent by the list only */
+  state?: RecurringState
+  /** linked payments of the past 13 months, oldest first */
+  recentPayments?: Array<{ date: string; amount: string }>
+  /** the pending (possibly overdue) date and the ones after it, up to about 13 months ahead */
+  expectedDates?: string[]
 }
+
+/** `missed`: the account has been imported past the due date and no payment came. `stopped`: that for two intervals. */
+export type RecurringState = "expected" | "missed" | "stopped" | "inactive"
 
 export interface UserProfile {
   sub: string

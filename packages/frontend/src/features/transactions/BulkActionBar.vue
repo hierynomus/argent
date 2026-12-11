@@ -10,7 +10,7 @@ import { selectionTotals, subscriptionTargetOf } from "./bulk"
 
 /**
  * Floating bar shown while rows are selected: what they add up to, apply a label to all of them, or turn them
- * into a subscription. `rows` are the selected transactions, including ones no longer on the page.
+ * into a recurring item. `rows` are the selected transactions, including ones no longer on the page.
  */
 const props = defineProps<{ rows: TransactionWithDetails[]; selectedIds: ReadonlySet<string>; labels: Category[]; hidden?: number }>()
 const emit = defineEmits<{ clear: []; subscriptionCreated: [] }>()
@@ -37,7 +37,7 @@ const applyLabel = useMutation({
 })
 
 const createSub = useMutation({
-  mutationFn: () => createSubscription({ accountId: target.value!.accountId, counterpartyIban: target.value!.counterpartyIban, name: subName.value.trim() || undefined }),
+  mutationFn: () => createSubscription({ ...target.value!.body, name: subName.value.trim() || undefined }),
   onSuccess: () => {
     creatingSub.value = false
     subName.value = ""
@@ -58,14 +58,14 @@ const createSub = useMutation({
     </p>
     <div class="flex items-center gap-3">
       <template v-if="creatingSub && target">
-        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">↻ {{ target.counterpartyName ?? target.counterpartyIban }}</span>
+        <span class="text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">↻ {{ target.label }}</span>
         <Input
           v-model="subName"
           v-focus
           density="sm"
           type="text"
           placeholder="Name (optional)"
-          aria-label="Subscription name"
+          aria-label="Recurring name"
           class="py-1.5! w-40"
           @keydown.enter="createSub.mutate()"
           @keydown.esc="creatingSub = false"
@@ -79,7 +79,7 @@ const createSub = useMutation({
         <Button size="sm" class="rounded-md" :disabled="applyLabel.isPending.value" @click="applyLabel.mutate()">{{ applyLabel.isPending.value ? "Applying…" : "Apply label" }}</Button>
         <template v-if="target">
           <div class="w-px h-5 bg-gray-200 dark:bg-gray-700 shrink-0" />
-          <Button variant="secondary" class="rounded-md whitespace-nowrap font-medium" @click="creatingSub = true">↻ Create subscription</Button>
+          <Button variant="secondary" class="rounded-md whitespace-nowrap font-medium" @click="creatingSub = true">↻ Mark as recurring</Button>
         </template>
         <Button variant="muted-link" size="sm" class="px-2!" @click="emit('clear')">Clear</Button>
       </template>

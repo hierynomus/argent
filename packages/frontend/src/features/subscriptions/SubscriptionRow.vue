@@ -4,10 +4,10 @@ import { useMutation } from "@tanstack/vue-query"
 import type { Subscription } from "@argent/shared"
 import { deleteSubscription, updateSubscription, useInvalidate } from "../../api"
 import { Button, Card, ConfirmButton, ErrorText, Input, vFocus } from "../../components/ui"
-import { fmtBalance } from "../../lib/format"
 import LinkedTransactions from "./LinkedTransactions.vue"
+import { amountColor, amountOf, matchedOn, nameOf, lateNote } from "./recurring"
 
-/** A confirmed subscription: amount, interval, next payment; rename, (de)activate, delete; expand for its payments. */
+/** A confirmed recurring item: amount, interval, next payment; rename, (de)activate, delete; expand for its payments. */
 const props = defineProps<{ sub: Subscription }>()
 const invalidate = useInvalidate()
 const expanded = ref(false)
@@ -37,8 +37,8 @@ function startEdit() {
             v-focus
             density="sm"
             type="text"
-            placeholder="Subscription name…"
-            aria-label="Subscription name"
+            placeholder="Name…"
+            aria-label="Name"
             class="w-56 border-indigo-300 dark:border-indigo-600"
             @keydown.enter="saveName"
             @keydown.esc="editing = false"
@@ -46,18 +46,19 @@ function startEdit() {
           <Button size="sm" class="py-1!" :disabled="update.isPending.value" @click="saveName">Save</Button>
           <Button variant="muted-link" size="sm" class="px-2! py-1!" @click="editing = false">Cancel</Button>
         </div>
-        <div v-else class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ sub.name ?? sub.counterpartyName ?? sub.counterpartyIban }}</div>
-        <div class="font-mono text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{{ sub.counterpartyIban }}</div>
+        <div v-else class="font-medium text-gray-900 dark:text-gray-100 truncate">{{ nameOf(sub) }}</div>
+        <div class="font-mono text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{{ matchedOn(sub) }}</div>
+        <div v-if="lateNote(sub)" class="text-xs font-medium text-amber-600 dark:text-amber-400 mt-0.5">{{ lateNote(sub) }}</div>
       </div>
 
-      <div class="text-red-600 dark:text-red-400 font-mono font-medium whitespace-nowrap">{{ fmtBalance(sub.medianAmount, sub.currency) }}</div>
+      <div class="font-mono font-medium whitespace-nowrap" :class="amountColor(sub.direction)">{{ amountOf(sub) }}</div>
 
       <span v-if="sub.intervalLabel" class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-medium border border-indigo-200 dark:border-indigo-800">
         {{ sub.intervalLabel }}
       </span>
 
       <div class="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap w-24 text-right">
-        <template v-if="sub.nextExpectedDate">
+        <template v-if="sub.isActive && sub.nextExpectedDate && !lateNote(sub)">
           <div class="text-gray-400 dark:text-gray-500 text-[10px]">next</div>
           {{ sub.nextExpectedDate }}
         </template>
@@ -81,7 +82,7 @@ function startEdit() {
         <Button variant="muted-link" size="xs" class="font-medium" :disabled="update.isPending.value" @click="update.mutate({ isActive: !sub.isActive })">
           {{ sub.isActive ? "Deactivate" : "Activate" }}
         </Button>
-        <ConfirmButton label="Delete" :prompt="`Delete subscription for ${sub.counterpartyName ?? sub.counterpartyIban}?`" @confirm="remove.mutate()" />
+        <ConfirmButton label="Delete" :prompt="`Delete recurring item ${nameOf(sub)}?`" @confirm="remove.mutate()" />
       </div>
 
       <span class="text-gray-400 dark:text-gray-500 text-xs">{{ expanded ? "▴" : "▾" }}</span>

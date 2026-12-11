@@ -1,16 +1,25 @@
 import type { TransactionWithDetails } from "@argent/shared"
 
 /**
- * If every selected transaction is a (non-transfer) payment to the same counterparty on the same
- * account, that pair is what a subscription would be created for; otherwise there is no target.
+ * If every selected transaction (transfers aside) is with the same counterparty, in the same direction, on the
+ * same account, that is what a recurring item would be created for; otherwise there is no target.
+ * Card payments have no IBAN and are matched on the name.
  */
 export function subscriptionTargetOf(rows: TransactionWithDetails[], selected: ReadonlySet<string>) {
-  const eligible = rows.filter((r) => selected.has(r.id) && r.counterpartyIban && !r.transferPeerId)
-  if (eligible.length === 0) return null
+  const eligible = rows.filter((r) => selected.has(r.id) && (r.counterpartyIban || r.counterpartyName) && !r.transferPeerId)
   const first = eligible[0]
-  const same = eligible.every((r) => r.accountId === first.accountId && r.counterpartyIban === first.counterpartyIban)
+  if (!first) return null
+  const who = (r: TransactionWithDetails) => r.counterpartyIban ?? r.counterpartyName!.toLowerCase()
+  const same = eligible.every((r) => r.accountId === first.accountId && r.creditDebitIndicator === first.creditDebitIndicator && who(r) === who(first))
   if (!same) return null
-  return { accountId: first.accountId, counterpartyIban: first.counterpartyIban!, counterpartyName: first.counterpartyName }
+  return {
+    label: first.counterpartyName ?? first.counterpartyIban!,
+    body: {
+      accountId: first.accountId,
+      ...(first.counterpartyIban ? { counterpartyIban: first.counterpartyIban } : { counterpartyName: first.counterpartyName! }),
+      ...(first.creditDebitIndicator === "CRDT" ? { direction: "CRDT" as const } : {}),
+    },
+  }
 }
 
 /** What the selected rows add up to (money out is negative), per currency, with the average of each. */

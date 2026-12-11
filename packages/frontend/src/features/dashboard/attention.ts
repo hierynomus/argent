@@ -13,7 +13,7 @@ const VALUE_MONTHS = 12
 const STATEMENT_MONTHS = 14
 
 export interface AttentionItem {
-  key: "unlabeled" | "subscriptions" | "imports" | "rates" | "property" | "pensions" | "equity"
+  key: "unlabeled" | "missed" | "subscriptions" | "imports" | "rates" | "property" | "pensions" | "equity"
   title: string
   detail?: string
   to: string
@@ -56,12 +56,22 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
     })
   }
 
+  const missed = input.subscriptions.filter((s) => s.status === "confirmed" && s.state === "missed")
+  if (missed.length > 0) {
+    items.push({
+      key: "missed",
+      title: `${many(missed.length, "recurring payment")} missed`,
+      detail: names(missed.map((s) => s.name ?? s.counterpartyName ?? s.counterpartyIban ?? "—")),
+      to: "/subscriptions",
+    })
+  }
+
   const candidates = input.subscriptions.filter((s) => s.status === "candidate")
   if (candidates.length > 0) {
     items.push({
       key: "subscriptions",
-      title: `${many(candidates.length, "possible subscription")} to review`,
-      detail: names(candidates.map((s) => s.name ?? s.counterpartyName ?? s.counterpartyIban)),
+      title: `${many(candidates.length, "possible recurring item")} to review`,
+      detail: names(candidates.map((s) => s.name ?? s.counterpartyName ?? s.counterpartyIban ?? "—")),
       to: "/subscriptions",
     })
   }

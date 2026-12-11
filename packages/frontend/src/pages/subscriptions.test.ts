@@ -63,31 +63,31 @@ describe("confirmed subscriptions", () => {
   test("rename: edit, type, Save", async () => {
     const { api, user } = await setup()
     await user.click(await screen.findByRole("button", { name: "Rename" }))
-    const input = screen.getByLabelText("Subscription name")
+    const input = screen.getByLabelText("Name")
     expect(input).toHaveValue("Gym")
     await user.clear(input)
     await user.type(input, "Fitness")
     await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(api.calls("PATCH", "/subscriptions/s-gym")).toHaveLength(1))
     expect(api.calls("PATCH", "/subscriptions/s-gym")[0].body).toEqual({ name: "Fitness" })
-    await waitFor(() => expect(screen.queryByLabelText("Subscription name")).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByLabelText("Name")).not.toBeInTheDocument())
   })
 
   test("rename: Enter saves and Escape cancels without a request", async () => {
     const { api, user } = await setup()
     await user.click(await screen.findByRole("button", { name: "Rename" }))
-    await user.type(screen.getByLabelText("Subscription name"), "x{Escape}")
-    expect(screen.queryByLabelText("Subscription name")).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText("Name"), "x{Escape}")
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument()
     expect(api.calls("PATCH")).toHaveLength(0)
     await user.click(screen.getByRole("button", { name: "Rename" }))
-    await user.type(screen.getByLabelText("Subscription name"), "!{Enter}")
+    await user.type(screen.getByLabelText("Name"), "!{Enter}")
     await waitFor(() => expect(api.calls("PATCH")).toHaveLength(1))
   })
 
   test("typing in the rename box does not expand the row", async () => {
     const { user } = await setup()
     await user.click(await screen.findByRole("button", { name: "Rename" }))
-    await user.click(screen.getByLabelText("Subscription name"))
+    await user.click(screen.getByLabelText("Name"))
     expect(screen.queryByText("June fee")).not.toBeInTheDocument()
   })
 
@@ -109,7 +109,7 @@ describe("confirmed subscriptions", () => {
   test("delete asks for confirmation inline (no browser dialog), and No backs out", async () => {
     const { api, user } = await setup()
     await user.click(await screen.findByRole("button", { name: "Delete" }))
-    expect(screen.getByText("Delete subscription for FitCo?")).toBeInTheDocument()
+    expect(screen.getByText("Delete recurring item Gym?")).toBeInTheDocument()
     expect(api.calls("DELETE")).toHaveLength(0)
     await user.click(screen.getByRole("button", { name: "No" }))
     expect(api.calls("DELETE")).toHaveLength(0)
@@ -132,7 +132,7 @@ describe("confirmed subscriptions", () => {
 
   test("with none, it points to the discovered suggestions (singular/plural) or explains how to add one", async () => {
     const { unmount } = await setup([candidate])
-    expect(await screen.findByText("No confirmed subscriptions yet.")).toBeInTheDocument()
+    expect(await screen.findByText("Nothing tracked yet.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /1 suggestion waiting in Discovered/ })).toBeInTheDocument()
     unmount()
     const two = await setup([candidate, { ...candidate, id: "c2" }])
@@ -276,11 +276,49 @@ describe("adding a subscription by hand", () => {
   })
 
   test("a server rejection (e.g. already exists) is shown and the form stays open", async () => {
-    const { user } = await setup(undefined, { "POST /subscriptions": respond(409, { error: "A subscription for this account + IBAN already exists" }) })
+    const { user } = await setup(undefined, { "POST /subscriptions": respond(409, { error: "Already exists" }) })
     await open(user)
     await user.type(screen.getByLabelText("Counterparty IBAN"), "NL00NEWW0000000001")
     await user.click(screen.getByRole("button", { name: "Add" }))
-    expect(await screen.findByText("A subscription for this account + IBAN already exists")).toBeInTheDocument()
+    expect(await screen.findByText("Already exists")).toBeInTheDocument()
     expect(screen.getByLabelText("Counterparty IBAN")).toHaveValue("NL00NEWW0000000001")
+  })
+})
+
+describe("income, card payments and missed ones", () => {
+  const salary = subscription({ id: "s-pay", status: "confirmed", direction: "CRDT", counterpartyName: "Employer", medianAmount: "3000.00" })
+  const card = subscription({ id: "s-card", status: "confirmed", counterpartyIban: null, counterpartyName: "Spotify", state: "missed", nextExpectedDate: "2024-07-01" })
+
+  test("payments and income are listed apart, income with a plus", async () => {
+    await setup([gym, salary])
+    const income = await screen.findByRole("region", { name: "Income" })
+    expect(within(income).getByText("Employer")).toBeInTheDocument()
+    expect(within(income).getByText(/\+\s?3\.000,00/)).toBeInTheDocument()
+    expect(within(screen.getByRole("region", { name: "Payments" })).getByText("Gym")).toBeInTheDocument()
+  })
+
+  test("a card payment says it is matched on the name, and a missed one says since when", async () => {
+    await setup([card])
+    expect(await screen.findByText("No IBAN, matched on name")).toBeInTheDocument()
+    expect(screen.getByText(/Missed: expected 1 jul 2024/)).toBeInTheDocument()
+  })
+
+  test("it can be added by merchant name, as income", async () => {
+    const { api, user } = await setup()
+    await user.click(await screen.findByRole("button", { name: "+ Add" }))
+    await user.selectOptions(screen.getByLabelText("Kind"), "CRDT")
+    await user.type(screen.getByLabelText("Or merchant name (card)"), "Employer")
+    await user.click(screen.getByRole("button", { name: "Add" }))
+    await waitFor(() => expect(api.calls("POST", "/subscriptions")).toHaveLength(1))
+    expect(api.calls("POST", "/subscriptions")[0].body).toEqual({ accountId: UUID_ACCOUNT, counterpartyName: "Employer", direction: "CRDT" })
+  })
+
+  test("the calendar tab shows this month and steps to the next", async () => {
+    const month = new Date().toISOString().slice(0, 7)
+    const { user } = await setup([{ ...gym, recentPayments: [], expectedDates: [`${month}-15`] }])
+    await user.click(await screen.findByRole("button", { name: "Calendar" }))
+    expect(await screen.findByText("Expected")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Next month" }))
+    expect(screen.getByText("Nothing recurring in this month.")).toBeInTheDocument()
   })
 })

@@ -129,8 +129,8 @@ const DT = "text-gray-500 dark:text-gray-400 font-medium pt-0.5"
         </dd>
 
         <template v-if="tx.subscriptionId">
-          <dt :class="DT">Subscription</dt>
-          <dd><Button variant="link" class="text-sm" @click="viewSubscription">↻ View subscription →</Button></dd>
+          <dt :class="DT">Recurring</dt>
+          <dd><Button variant="link" class="text-sm" @click="viewSubscription">↻ View recurring →</Button></dd>
         </template>
 
         <dt :class="DT">Label</dt>

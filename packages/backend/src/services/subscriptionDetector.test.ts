@@ -1,3 +1,4 @@
+import { addMonths } from "../lib/dates"
 import { describe, expect, test } from "bun:test"
 import { addDays, computeIntervalLabel, computeStatsFromTransactions, daysBetween, median } from "./subscriptionDetector"
 
@@ -46,7 +47,7 @@ describe("computeStatsFromTransactions", () => {
     expect(s.intervalDays).toBe(30)
     expect(s.intervalLabel).toBe("monthly")
     expect(s.lastSeenDate).toBe(today)
-    expect(s.nextExpectedDate).toBe(addDays(today, 30))
+    expect(s.nextExpectedDate).toBe(addMonths(today, 1))
     expect(s.isActive).toBe(true)
     expect(s.counterpartyName).toBe("Netflix")
     expect(s.currency).toBe("EUR")

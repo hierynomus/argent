@@ -159,11 +159,19 @@ export const createLabelRuleSchema = z.object({
 
 // ─── Subscriptions ───────────────────────────────────────────────────────────
 
-export const createSubscriptionSchema = z.object({
-  accountId: z.uuid("accountId must be a UUID"),
-  counterpartyIban: requiredString("counterpartyIban", 50),
-  name: optionalText(200),
-})
+export const createSubscriptionSchema = z
+  .object({
+    accountId: z.uuid("accountId must be a UUID"),
+    counterpartyIban: optionalText(50),
+    /** for card payments, which have no IBAN */
+    counterpartyName: optionalText(200),
+    direction: z.enum(["DBIT", "CRDT"], { error: "Invalid direction" }).optional(),
+    name: optionalText(200),
+  })
+  .refine((v) => v.counterpartyIban || v.counterpartyName, {
+    path: ["counterpartyIban"],
+    message: "Enter the counterparty's IBAN or name",
+  })
 
 export const updateSubscriptionSchema = z.object({
   name: z.string().trim().max(200).optional(),

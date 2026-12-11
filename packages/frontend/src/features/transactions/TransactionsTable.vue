@@ -64,7 +64,7 @@ const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r)
               class="mt-0.5 inline-flex items-center gap-0.5 text-[10px] text-indigo-500 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium leading-none"
               @click.stop="emit('openSubscriptions')"
             >
-              ↻ subscription
+              ↻ recurring
             </button>
           </td>
           <td class="px-4 py-3 text-right font-mono font-medium whitespace-nowrap" :class="tx.creditDebitIndicator === 'CRDT' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">

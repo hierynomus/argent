@@ -491,3 +491,24 @@ describe("import order independence", () => {
     expect((await get("/subscriptions")).body.some((s: any) => s.counterpartyIban === b)).toBe(false)
   })
 })
+
+describe("recurring: card payments, income and missed payments", () => {
+  test("a card subscription can be added by merchant name, and the list says what is overdue", async () => {
+    const iban = uniqueIban(), name = unique("Netflix")
+    const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10)
+    const mk = (days: number, who: string, amount = "13.99") => ({ amount, ind: "DBIT" as const, date: ago(days), ref: unique("c"), counterpartyName: who, counterpartyIban: null })
+    // the account is imported until today, the subscription was last paid 50 days ago
+    await upload("/import", "a.xml", camt({ iban, entries: [mk(110, name), mk(80, name), mk(50, name), mk(0, unique("Other"))] }))
+    const acc = (await get("/accounts")).body.find((a: any) => a.iban === iban)
+
+    const created = await post("/subscriptions", { accountId: acc.id, counterpartyName: name.toUpperCase() })
+    expect(created.status).toBe(200) // the three payments already made it a candidate
+    const sub = (await get("/subscriptions")).body.find((s: any) => s.accountId === acc.id)
+    expect(sub).toMatchObject({ counterpartyIban: null, direction: "DBIT", status: "confirmed", state: "missed" })
+    expect(sub.recentPayments).toHaveLength(3)
+    expect(sub.expectedDates.length).toBeGreaterThan(10)
+
+    expect((await post("/subscriptions", { accountId: acc.id, counterpartyName: name })).status).toBe(409)
+    expect((await post("/subscriptions", { accountId: acc.id })).status).toBe(400)
+  })
+})

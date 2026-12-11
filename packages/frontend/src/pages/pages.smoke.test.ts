@@ -77,7 +77,7 @@ describe("Accounts", () => {
   })
 })
 
-describe("Subscriptions", () => {
+describe("Recurring", () => {
   const setup = async (list = [subscription(), subscription({ id: "s2", status: "confirmed", counterpartyName: "Gym", name: "Gym" })]) => {
     const api = mockApi({
       "GET /subscriptions": list, "GET /accounts": [account()],
@@ -92,7 +92,7 @@ describe("Subscriptions", () => {
 
   test("confirmed subscriptions are listed; discovered candidates sit in their own tab with a count", async () => {
     const { api, user } = await setup()
-    expect(await screen.findByRole("heading", { name: "Subscriptions" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Recurring" })).toBeInTheDocument()
     expect(await screen.findByText("Gym")).toBeInTheDocument()
     expect(screen.queryByText("Streamly")).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /Discovered/ }))
@@ -164,7 +164,7 @@ describe("Layout", () => {
     const api = mockApi({ "GET /me": me() })
     await renderApp(Layout, { slots: { default: "<div>page body</div>" } })
     expect(await screen.findByText("page body")).toBeInTheDocument()
-    for (const label of ["Dashboard", "Mortgages", "Loans", "Crypto", "Stocks", "Subscriptions"]) {
+    for (const label of ["Dashboard", "Mortgages", "Loans", "Crypto", "Stocks", "Recurring"]) {
       expect(screen.getAllByText(new RegExp(label)).length).toBeGreaterThan(0)
     }
     await waitFor(() => expect(api.calls("GET", "/me").length).toBeGreaterThan(0))

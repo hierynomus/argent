@@ -56,7 +56,8 @@ export interface CamtEntry {
   ref?: string
   description?: string
   counterpartyName?: string
-  counterpartyIban?: string
+  /** null: no IBAN at all, as on card payments */
+  counterpartyIban?: string | null
 }
 
 /** Builds a minimal CAMT.053 document. */
@@ -70,9 +71,9 @@ export function camt(opts: { iban: string; entries?: CamtEntry[]; opening?: { am
         <Refs><EndToEndId>${e.ref ?? "NOTPROVIDED"}</EndToEndId></Refs>
         <RltdPties>
           <Cdtr><Nm>${e.counterpartyName ?? "Counterparty"}</Nm></Cdtr>
-          <CdtrAcct><Id><IBAN>${e.counterpartyIban ?? "NL99CPTY0000000001"}</IBAN></Id></CdtrAcct>
+          ${e.counterpartyIban === null ? "" : `<CdtrAcct><Id><IBAN>${e.counterpartyIban ?? "NL99CPTY0000000001"}</IBAN></Id></CdtrAcct>`}
           <Dbtr><Nm>${e.counterpartyName ?? "Counterparty"}</Nm></Dbtr>
-          <DbtrAcct><Id><IBAN>${e.counterpartyIban ?? "NL99CPTY0000000001"}</IBAN></Id></DbtrAcct>
+          ${e.counterpartyIban === null ? "" : `<DbtrAcct><Id><IBAN>${e.counterpartyIban ?? "NL99CPTY0000000001"}</IBAN></Id></DbtrAcct>`}
         </RltdPties>
         <RmtInf><Ustrd>${e.description ?? "payment"}</Ustrd></RmtInf>
       </TxDtls></NtryDtls>

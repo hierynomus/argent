@@ -55,7 +55,7 @@ export const account = (over: Partial<Account> = {}): Account => ({
 export const category = (over: Partial<Category> = {}): Category => ({ id: "c1", name: "Groceries", color: null, parentId: null, ...over } as Category)
 
 export const subscription = (over: Partial<Subscription> = {}): Subscription => ({
-  id: "s1", accountId: "a1", name: null, counterpartyIban: "NL00STRM0000000001", counterpartyName: "Streamly", medianAmount: "9.99",
+  id: "s1", accountId: "a1", direction: "DBIT", name: null, counterpartyIban: "NL00STRM0000000001", counterpartyName: "Streamly", medianAmount: "9.99",
   currency: "EUR", intervalDays: 30, intervalLabel: "monthly", nextExpectedDate: "2024-07-01", lastSeenDate: "2024-06-01",
   isActive: true, status: "candidate", createdAt: "2024-01-01T00:00:00Z", transactionCount: 4, ...over,
 })

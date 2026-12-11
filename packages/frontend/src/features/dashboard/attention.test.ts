@@ -21,7 +21,8 @@ describe("attentionItems", () => {
 
   test("only candidate subscriptions wait for a decision", () => {
     expect(keys({ subscriptions: [subscription({ status: "confirmed" })] })).toEqual([])
-    expect(run({ subscriptions: [subscription()] })[0]!.title).toBe("1 possible subscription to review")
+    expect(run({ subscriptions: [subscription()] })[0]!.title).toBe("1 possible recurring item to review")
+    expect(run({ subscriptions: [subscription({ status: "confirmed", state: "missed" })] })[0]!.title).toBe("1 recurring payment missed")
   })
 
   test("a checking account that has been quiet for over 35 days has not been imported", () => {
@@ -61,7 +62,7 @@ describe("NeedsAttentionCard", () => {
     const fake = api({ "GET /transactions": { ...page([transaction()]), total: 12 }, "GET /subscriptions": [subscription()] })
     await renderApp(NeedsAttentionCard)
     expect(await screen.findByRole("link", { name: /12 transactions without a label/ })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /1 possible subscription to review/ })).toHaveAttribute("href", "/subscriptions")
+    expect(screen.getByRole("link", { name: /1 possible recurring item to review/ })).toHaveAttribute("href", "/subscriptions")
     expect(fake.unmatched).toEqual([])
   })
 
