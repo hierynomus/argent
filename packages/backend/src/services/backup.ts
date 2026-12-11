@@ -15,7 +15,7 @@ import * as schema from "../db/schema"
 export const BACKUP_ORDER = [
   "accounts", "categories", "labelRules", "userProfiles", "subscriptions", "accountMembers",
   "portfolios", "portfolioMembers", "portfolioCashMovements", "cryptoTrades", "cryptoAssets", "metalLots", "metalSales",
-  "stockTrades", "stockAssets", "stockDividends",
+  "stockTrades", "stockAssets", "stockDividends", "priceHistory",
   "mortgages", "mortgageParts", "mortgageExtraPayments", "mortgagePartRates", "mortgageMembers",
   "loans", "loanParts", "loanExtraPayments", "loanPartRates", "loanMembers",
   "properties", "propertyValuations", "propertyMembers", "propertyMortgages", "propertyLoans",

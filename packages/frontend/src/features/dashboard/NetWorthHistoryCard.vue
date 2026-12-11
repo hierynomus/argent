@@ -9,8 +9,8 @@ import { sliceRange } from "../accounts/balanceRange"
 
 /**
  * Net worth over the years, with the change over the chosen range as the headline. It is built by the server
- * from the dated facts (bank balances, debts, property valuations, pension statements) and values investments
- * at what they cost, since no price history is kept.
+ * from the dated facts (bank balances, debts, property valuations, pension statements) and the stored daily
+ * prices of investments.
  */
 const { data } = useNetWorthHistory()
 
@@ -50,6 +50,6 @@ const day = (t: number) => fmtDate(new Date(t).toISOString().slice(0, 10))
       <SegmentedControl v-model="range" :options="RANGES" padding="px-2.5 py-1" />
     </div>
     <LineChart v-if="points.length >= 2" :points="points" :format-value="money" :format-date="day" :label="`Net worth, ${RANGE_NAMES[range]}`" />
-    <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">Banking, debts, property and pensions as they were on each day; crypto, stocks and metals at what they cost (no price history is kept). Options are not included. EUR only.</p>
+    <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">Banking, debts, property and pensions as they were on each day; crypto, stocks and metals at that day's price, or at what they cost where no price is known. Options are not included. EUR only.</p>
   </Card>
 </template>

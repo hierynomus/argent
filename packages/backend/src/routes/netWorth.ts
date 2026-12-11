@@ -9,6 +9,7 @@ import {
   getViewableAccountIds, getViewableLoanIds, getViewableMortgageIds, getViewablePensionPlanIds, getViewablePortfolioIds, getViewablePropertyIds, toAccessContext,
 } from "../services/accessControl"
 import { balanceSchedule, sumSchedules } from "../services/amortization"
+import { loadPrices } from "../services/priceHistory"
 import { netWorthHistory, type NetWorthData } from "../services/netWorthHistory"
 import { groupBy } from "../lib/groupBy"
 import { todayIso } from "../lib/dates"
@@ -44,7 +45,7 @@ async function debtSchedules(
 
 /**
  * Net worth over time in EUR, computed from the dated facts on every request (nothing is stored): bank balances,
- * debts, property valuations, pension statements, and investments at what they cost (there is no price history).
+ * debts, property valuations, pension statements, and investments at the stored price of the day (services/priceHistory).
  */
 app.get("/history", async (c) => {
   const ctx = toAccessContext(c.get("user"))
@@ -108,6 +109,7 @@ app.get("/history", async (c) => {
       txs: (dailyOf.get(a.id) ?? []).map((r) => ({ date: String(r.date), net: String(r.net) })),
     })),
     trading: tradingRows.map((p) => ({
+      kind: p.type === "stocks" ? ("stock" as const) : ("crypto" as const),
       currency: p.currency,
       openingCash: p.openingCash,
       openingCashDate: p.openingCashDate,
@@ -116,13 +118,19 @@ app.get("/history", async (c) => {
       dividends: dividends.filter((d) => d.portfolioId === p.id),
     })),
     metals: metalRows.map((p) => ({
-      lots: lots.filter((l) => l.portfolioId === p.id).map((l) => ({ id: l.id, purchaseDate: l.purchaseDate, quantity: l.quantity, pricePerPiece: l.pricePerPiece })),
+      lots: lots.filter((l) => l.portfolioId === p.id).map((l) => ({ id: l.id, purchaseDate: l.purchaseDate, quantity: l.quantity, pricePerPiece: l.pricePerPiece, metal: l.metal, weightPerPiece: l.weightPerPiece, unit: l.unit })),
       sales: sales.filter((s) => s.portfolioId === p.id),
     })),
     properties: propertyRows.map((p) => ({ valuations: valuations.filter((v) => v.propertyId === p.id), purchase: { price: p.purchasePrice, date: p.purchaseDate } })),
     pensions: pensionRows.map((p) => ({ countInNetWorth: p.countInNetWorth, status: p.status, closedOn: p.closedOn, statements: statements.filter((s) => s.planId === p.id) })),
     debts: [...mortgageSchedules, ...loanSchedules],
   }
+
+  data.prices = await loadPrices([
+    ...crypto.map((t) => ({ kind: "crypto" as const, symbol: t.toSymbol })),
+    ...stock.map((t) => ({ kind: "stock" as const, symbol: t.toSymbol })),
+    ...lots.map((l) => ({ kind: "metal" as const, symbol: l.metal })),
+  ])
 
   return c.json({ currency: EUR, points: netWorthHistory(data, todayIso()) })
 })

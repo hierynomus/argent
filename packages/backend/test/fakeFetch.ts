@@ -82,6 +82,10 @@ export async function fakeFetchImpl(input: RequestInfo | URL): Promise<Response>
     }
     return json(Object.fromEntries(ids.filter((id) => id in all).map((id) => [id, all[id]])))
   }
+  if (url.includes("frankfurter.app") && url.includes("..")) {
+    const from = new URL(url).searchParams.get("from") ?? "USD"
+    return json({ rates: { "2024-01-01": { EUR: from === "GBP" ? 1.2 : 0.9 }, "2024-01-04": { EUR: from === "GBP" ? 1.1 : 0.8 } } })
+  }
   if (url.includes("frankfurter.app")) {
     const to = new URL(url).searchParams.get("to") ?? "EUR"
     const from = new URL(url).searchParams.get("from") ?? "USD"

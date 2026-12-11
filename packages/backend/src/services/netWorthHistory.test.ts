@@ -41,7 +41,26 @@ describe("netWorthAt", () => {
     expect(netWorthAt(data, "2025-06-01").pensions).toBe(0) // closed
   })
 
-  test("investments are valued at cost, with the cash in their account; sold lots no longer count", () => {
+  test("with a stored price investments are worth that, and at cost again once the price is too old", () => {
+    const data: NetWorthData = {
+      ...empty,
+      trading: [{
+        kind: "crypto", currency: "EUR", openingCash: "100", openingCashDate: null, movements: [], dividends: [],
+        trades: [{ tradeDate: "2024-01-01", fromSymbol: "EUR", fromAmount: "100", toSymbol: "BTC", toAmount: "0.5", baseCurrencyAmount: "100" }],
+      }],
+      metals: [{
+        lots: [{ id: "l", purchaseDate: "2024-01-01", quantity: 3, pricePerPiece: "1000", metal: "gold", weightPerPiece: "1", unit: "oz" }],
+        sales: [{ lotId: "l", saleDate: "2024-01-03", quantitySold: 1 }],
+      }],
+      prices: new Map([["crypto|BTC", [{ date: "2024-01-02", price: 300 }]], ["metal|gold", [{ date: "2024-01-02", price: 50 }]]]),
+    }
+    expect(netWorthAt(data, "2024-01-01").investments).toBe(3100) // no price yet: cost
+    expect(netWorthAt(data, "2024-01-02").investments).toBe(150 + 4665.53) // 3 oz at 50 per gram
+    expect(netWorthAt(data, "2024-01-05").investments).toBe(150 + 3110.35) // one piece sold
+    expect(netWorthAt(data, "2024-02-01").investments).toBe(2100)
+  })
+
+  test("investments without prices are valued at cost, with the cash in their account; sold lots no longer count", () => {
     const data: NetWorthData = {
       ...empty,
       trading: [{

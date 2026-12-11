@@ -4,6 +4,7 @@
  */
 
 import { config } from "../config"
+import { addDays, daysBetween } from "../lib/dates"
 
 const CACHE_TTL_MS = 5 * 60 * 1000
 
@@ -308,6 +309,113 @@ export async function getStockHistory(symbol: string, currency: "EUR" | "USD", r
   } catch {
     return null
   }
+}
+
+// ──────────────────────────────────────────────
+// Daily closes in EUR, for the stored price history (services/priceHistory.ts)
+// ──────────────────────────────────────────────
+
+export interface DailyPrice {
+  date: string
+  /** EUR per unit (per gram for metals), as it traded that day */
+  price: number
+}
+
+const unixDay = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 1000
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+/** The EUR rate of `currency` on each day it was quoted between two dates, as a lookup (nearest earlier day counts). */
+async function fxHistory(currency: string, from: string, to: string): Promise<(date: string) => number | null> {
+  const minor = MINOR_UNITS[currency]
+  if (minor) {
+    const major = await fxHistory(minor.major, from, to)
+    return (date) => {
+      const rate = major(date)
+      return rate === null ? null : rate * minor.factor
+    }
+  }
+  if (currency === "EUR") return () => 1
+  // a week earlier, so that a series starting on a holiday has a rate too
+  const res = await fetch(`https://api.frankfurter.app/${addDays(from, -7)}..${to}?from=${currency}&to=EUR`, { signal: AbortSignal.timeout(15000) })
+  if (!res.ok) throw new Error(`Frankfurter HTTP ${res.status}`)
+  const json = await res.json() as { rates?: Record<string, { EUR?: number }> }
+  const days = Object.entries(json.rates ?? {}).flatMap(([d, r]) => (r.EUR ? [[d, r.EUR] as const] : [])).sort(([a], [b]) => a.localeCompare(b))
+  return (date) => ([...days].reverse().find(([d]) => d <= date) ?? days[0])?.[1] ?? null
+}
+
+/** Yahoo's daily closes in EUR; empty when it doesn't know the symbol. */
+async function yahooDaily(symbol: string, from: string, to: string): Promise<DailyPrice[]> {
+  const res = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&period1=${unixDay(from)}&period2=${unixDay(addDays(to, 1))}&events=split`,
+    { signal: AbortSignal.timeout(15000), headers: { "User-Agent": YAHOO_USER_AGENT } },
+  )
+  if (res.status === 404) return []
+  if (!res.ok) throw new Error(`Yahoo Finance HTTP ${res.status}`)
+  const json = await res.json() as {
+    chart: {
+      result?: Array<{
+        meta: { currency?: string }
+        timestamp?: number[]
+        events?: { splits?: Record<string, { date: number; numerator: number; denominator: number }> }
+        indicators: { quote: Array<{ close?: Array<number | null> }> }
+      }>
+    }
+  }
+  const result = json.chart.result?.[0]
+  const closes = result?.indicators.quote[0]?.close
+  if (!result?.timestamp || !closes || !result.meta.currency) return []
+  // Yahoo restates old closes for later splits; the ledger has the shares as they were, so undo that
+  const splits = Object.values(result.events?.splits ?? {})
+  const rate = await fxHistory(result.meta.currency, from, to)
+  return result.timestamp.flatMap((ts, i) => {
+    const close = closes[i]
+    const date = isoDay(ts * 1000)
+    const fx = rate(date)
+    if (typeof close !== "number" || fx === null) return []
+    const unadjusted = splits.reduce((p, s) => (isoDay(s.date * 1000) > date ? (p * s.numerator) / s.denominator : p), close)
+    return [{ date, price: unadjusted * fx }]
+  })
+}
+
+const COINGECKO_HISTORY_DAYS = 365 // what the key-less API goes back
+
+/** Daily prices of a coin: CoinGecko for the last year, Yahoo's `SYM-EUR` pair (checked against it) before that. */
+async function cryptoDaily(symbol: string, from: string, to: string): Promise<DailyPrice[]> {
+  const recent = new Map<string, number>()
+  try {
+    const id = await resolveCoinId(symbol)
+    if (id) {
+      const days = Math.min(COINGECKO_HISTORY_DAYS, Math.max(1, daysBetween(from, to)))
+      const res = await coingecko(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=eur&days=${days}&precision=full`, 15000)
+      const json = await res.json() as { prices?: Array<[number, number]> }
+      for (const [t, v] of json.prices ?? []) if (typeof v === "number") recent.set(isoDay(t), v) // the day's last one stays
+    }
+  } catch {
+    // rate limited or down: Yahoo alone
+  }
+  const own = [...recent].map(([date, price]) => ({ date, price })).filter((p) => p.date >= from && p.date <= to)
+  const firstOwn = own[0]?.date
+  if (firstOwn && daysBetween(from, firstOwn) <= 2) return own
+
+  let older = await yahooDaily(`${symbol}-EUR`, from, to).catch(() => [])
+  if (older.length === 0) older = await yahooDaily(`${symbol}-USD`, from, to).catch(() => [])
+  if (!firstOwn) return older
+  // tickers are not unique: only trust Yahoo's coin when it agrees with CoinGecko's where they overlap
+  const ratios = older.flatMap((p) => (recent.has(p.date) ? [p.price / recent.get(p.date)!] : [])).sort((a, b) => a - b)
+  const median = ratios[Math.floor(ratios.length / 2)]
+  if (median === undefined || Math.abs(median - 1) > 0.1) return own
+  return [...older.filter((p) => p.date < firstOwn), ...own]
+}
+
+/**
+ * Daily prices in EUR from `from` to `to` for a coin, a stock/ETF ticker or a metal (per gram). Empty when
+ * unknown; throws when a provider is unavailable.
+ */
+export async function getDailyPrices(kind: "crypto" | "stock" | "metal", symbol: string, from: string, to: string): Promise<DailyPrice[]> {
+  if (kind === "crypto") return cryptoDaily(symbol.toUpperCase(), from, to)
+  if (kind === "stock") return yahooDaily(symbol.toUpperCase(), from, to)
+  const future = METAL_FUTURES[symbol.toLowerCase()]
+  return future ? (await yahooDaily(future, from, to)).map((p) => ({ date: p.date, price: p.price / TROY_OZ_TO_GRAMS })) : []
 }
 
 // ──────────────────────────────────────────────

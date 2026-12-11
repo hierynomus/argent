@@ -674,3 +674,12 @@ export const transactionRelations = relations(transactions, ({ one }) => ({
     references: [subscriptions.id],
   }),
 }))
+
+// ─── Price history ─────────────────────────────────────────────────────────
+// Daily closes in EUR of what is held, fetched by services/priceHistory.ts for net worth over time.
+export const priceHistory = pgTable("price_history", {
+  kind: text("kind").notNull(), // "crypto" | "stock" | "metal"
+  symbol: text("symbol").notNull(),
+  date: date("date").notNull(),
+  price: numeric("price", { precision: 30, scale: 12 }).notNull(), // EUR per unit; per gram for metals
+}, (t) => ({ pk: primaryKey({ columns: [t.kind, t.symbol, t.date] }) }))

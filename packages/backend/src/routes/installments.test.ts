@@ -14,7 +14,7 @@ describe("GET /mortgages/installments", () => {
     expect(mine).toHaveLength(12)
     expect(mine[0]).toMatchObject({ date: "2024-02-01", amount: "300.00", currency: "EUR", name: debt.name })
 
-    const stranger = await clientAs(user()).get("/mortgages/installments")
+    const stranger = await clientAs(user(`stranger-${crypto.randomUUID()}`)).get("/mortgages/installments")
     expect(stranger.body.filter((i: { debtId: string }) => i.debtId === debt.id)).toEqual([])
   })
 })

@@ -3,7 +3,7 @@ import { computeCash } from "./cash"
 import { computeFifo, investmentSymbols } from "./fifo"
 import { currentValueOf } from "./property"
 import { latestStatementOf, netWorthValueOf, planState } from "./pension"
-import { addDays } from "../lib/dates"
+import { addDays, daysBetween } from "../lib/dates"
 import type { SchedulePoint } from "./amortization"
 
 /** Everything dated that makes up net worth, already reduced to plain values (EUR only) and what the user may see. */
@@ -11,6 +11,8 @@ export interface NetWorthData {
   accounts: Array<{ openingBalance: string; openingBalanceDate: string | null; txs: Array<{ date: string; net: string }> }>
   /** crypto and stocks portfolios with their cash account */
   trading: Array<{
+    /** which price series its symbols belong to; without it the holdings count at cost */
+    kind?: "crypto" | "stock"
     currency: string
     openingCash: string
     openingCashDate: string | null
@@ -19,19 +21,21 @@ export interface NetWorthData {
     dividends: Array<{ paymentDate: string; amount: string }>
   }>
   metals: Array<{
-    lots: Array<{ id: string; purchaseDate: string; quantity: number; pricePerPiece: string }>
+    lots: Array<{ id: string; purchaseDate: string; quantity: number; pricePerPiece: string; metal?: string; weightPerPiece?: string; unit?: string }>
     sales: Array<{ lotId: string; saleDate: string; quantitySold: number }>
   }>
   properties: Array<{ valuations: Array<{ valuationDate: string; value: string }>; purchase: { price: string | null; date: string | null } }>
   pensions: Array<{ countInNetWorth: boolean; status: string; closedOn: string | null; statements: Array<{ statementDate: string; capital: string | null }> }>
   /** per mortgage/loan: its balance after every installment (see `balanceSchedule`) */
   debts: SchedulePoint[][]
+  /** daily EUR closes by `kind|symbol`, oldest first (per gram for metals) */
+  prices?: Map<string, Array<{ date: string; price: number }>>
 }
 
 export interface NetWorthPoint {
   date: string
   banking: number
-  /** crypto, stocks and metals at what they cost (still held) plus the cash in their accounts: there is no price history */
+  /** crypto, stocks and metals at that day's price (at what they cost where no price is stored) plus the cash in their accounts */
   investments: number
   property: number
   pensions: number
@@ -51,24 +55,54 @@ function bankingAt(data: NetWorthData, date: string): number {
   )
 }
 
+const PRICE_MAX_AGE_DAYS = 10 // weekends and holidays; anything older is not that day's value
+const GRAMS_PER_TROY_OZ = 31.1035
+
+/** The last stored close on or before `date`, if it is recent enough to be used for that day. */
+export function priceOn(series: Array<{ date: string; price: number }> | undefined, date: string): number | null {
+  if (!series) return null
+  let lo = 0
+  let hi = series.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (series[mid]!.date <= date) lo = mid + 1
+    else hi = mid
+  }
+  const found = series[lo - 1]
+  return found && daysBetween(found.date, date) <= PRICE_MAX_AGE_DAYS ? found.price : null
+}
+
 function investmentsAt(data: NetWorthData, date: string): number {
   const trading = data.trading.map((p) => {
     const trades = p.trades.filter((t) => t.tradeDate <= date)
-    const cost = sum(investmentSymbols(trades, p.currency).map((s) => computeFifo(trades, s, p.currency).totalCost))
+    const holdings = sum(
+      investmentSymbols(trades, p.currency).map((s) => {
+        const position = computeFifo(trades, s, p.currency)
+        const price = p.kind ? priceOn(data.prices?.get(`${p.kind}|${s}`), date) : null
+        return price === null ? position.totalCost : new Decimal(position.balance).times(price)
+      }),
+    )
     const cash = computeCash(
       { currency: p.currency, openingCash: p.openingCash, openingCashDate: p.openingCashDate },
       p.movements.filter((m) => m.movementDate <= date),
       trades,
       p.dividends.filter((d) => d.paymentDate <= date),
     )
-    return sum([cost, cash])
+    return sum([holdings, cash])
   })
-  const metals = data.metals.map((p) => {
-    const price = new Map(p.lots.map((l) => [l.id, new Decimal(l.pricePerPiece)]))
-    const bought = p.lots.filter((l) => l.purchaseDate <= date).map((l) => price.get(l.id)!.times(l.quantity))
-    const sold = p.sales.filter((s) => s.saleDate <= date).map((s) => (price.get(s.lotId) ?? new Decimal(0)).times(s.quantitySold).negated())
-    return sum([...bought, ...sold])
-  })
+  const metals = data.metals.map((p) =>
+    sum(
+      p.lots
+        .filter((l) => l.purchaseDate <= date)
+        .map((l) => {
+          const sold = p.sales.filter((s) => s.lotId === l.id && s.saleDate <= date).reduce((n, s) => n + s.quantitySold, 0)
+          const left = new Decimal(l.quantity - sold)
+          const price = l.metal ? priceOn(data.prices?.get(`metal|${l.metal}`), date) : null
+          if (price === null) return left.times(l.pricePerPiece)
+          return left.times(l.weightPerPiece ?? 0).times(l.unit === "oz" ? GRAMS_PER_TROY_OZ : 1).times(price)
+        }),
+    ),
+  )
   return sum([...trading, ...metals])
 }
 
@@ -135,7 +169,7 @@ export function sampleDays(first: string, today: string): string[] {
   return [...days].filter((d) => d >= first && d <= today).sort()
 }
 
-/** Net worth over time up to `today` (empty without any data). Investments are valued at cost: see `NetWorthPoint`. */
+/** Net worth over time up to `today` (empty without any data). Investments: see `NetWorthPoint`. */
 export function netWorthHistory(data: NetWorthData, today: string): NetWorthPoint[] {
   const first = firstDayOf(data)
   if (!first || first > today) return []
