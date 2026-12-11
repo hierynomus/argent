@@ -483,6 +483,15 @@ export interface NetWorthHistory {
   points: NetWorthPoint[]
 }
 
+/** What one mortgage or loan takes on one day: the installments of its parts together. */
+export interface DebtInstallment {
+  debtId: string
+  name: string
+  currency: string
+  date: string
+  amount: string
+}
+
 /** The balance of a mortgage or loan over its life, month by month (computed on request). */
 export interface DebtSchedule {
   currency: string

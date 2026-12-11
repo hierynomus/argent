@@ -49,6 +49,8 @@ export const queryKeys = {
   properties: ["properties"] as const,
 
   debts: (kind: DebtKind) => ["debts", kind] as const,
+  /** every installment of every mortgage or loan (under `debts`) */
+  debtInstallments: (kind: DebtKind) => ["debts", kind, "installments"] as const,
   /** the balance of a debt over its life (under `debts`: a part, rate or extra payment changing refreshes it) */
   debtSchedule: (kind: DebtKind, debtId: string) => ["debts", kind, "schedule", debtId] as const,
   /** what is left of a part on a day (under `debts`: saving or closing a part refreshes it) */

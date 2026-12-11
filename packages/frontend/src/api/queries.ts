@@ -158,6 +158,9 @@ export const useExtraPaymentPreview = (kind: DebtKind, debtId: string, partId: s
     staleTime: 60 * 1000,
   })
 
+/** What the mortgages or loans take from the bank, past and future. */
+export const useDebtInstallments = (kind: DebtKind) => useQuery({ queryKey: queryKeys.debtInstallments(kind), queryFn: debtApis[kind].installments })
+
 /** The balance of a mortgage/loan month by month, with the projection and the course without extra payments. */
 export const useDebtSchedule = (kind: DebtKind, debtId: MaybeRefOrGetter<string>) =>
   useQuery({

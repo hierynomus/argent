@@ -24,6 +24,20 @@ describe("recurring calendar", () => {
     expect(monthEntries([rent], "2024-08")[0]!.kind).toBe("expected")
   })
 
+  test("installments are listed, done once their day has passed", () => {
+    const mortgage = { debtId: "m", name: "House", currency: "EUR", amount: "750.00" }
+    const entries = monthEntries([], "2024-07", [{ ...mortgage, date: "2024-07-01" }, { ...mortgage, date: "2024-07-28" }, { ...mortgage, date: "2024-08-01" }], "2024-07-15")
+    expect(entries.map((e) => [e.date, e.kind, e.debt])).toEqual([["2024-07-01", "paid", "House"], ["2024-07-28", "expected", "House"]])
+  })
+
+  test("an installment that is already there as a recurring payment is not counted twice", () => {
+    const mortgage = { debtId: "m", name: "House", currency: "EUR", date: "2024-07-03", amount: "1005.00" }
+    const entries = monthEntries([rent], "2024-07", [mortgage])
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ date: "2024-07-01", debt: "House", amount: "1000.00" })
+    expect(monthEntries([rent], "2024-07", [{ ...mortgage, amount: "1100.00" }])).toHaveLength(2)
+  })
+
   test("weeks start on Monday and months step across years", () => {
     const weeks = monthWeeks("2024-09") // starts on a Sunday
     expect(weeks[0]).toEqual([null, null, null, null, null, null, "2024-09-01"])

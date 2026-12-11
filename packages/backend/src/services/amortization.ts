@@ -117,6 +117,8 @@ function simulatePart(
   rateChanges: RateChange[],
   /** when given, receives the balance after every installment (and the starting balance) */
   trace?: SchedulePoint[],
+  /** when given, receives every installment that was due: what it takes from the bank account */
+  installments?: Installment[],
 ): Omit<PartState, "closedOn" | "carriedOver"> & { interestPaid: number; paymentsMade: number } {
   const start = part.startDate
   const end = part.endDate
@@ -223,6 +225,7 @@ function simulatePart(
     }
     interestPaid = interestPaid.plus(interest)
     if (balance === 0) {
+      if (openingBalance > 0 && interest > 0) installments?.push({ date: due, amount: interest, interest })
       if (trace && trace[trace.length - 1]?.balance !== 0) trace.push({ date: due, balance: 0 })
       paymentsMade = openingBalance > 0 ? m : m - 1 // an extra payment can be the last one; otherwise it was repaid before
       break
@@ -237,6 +240,8 @@ function simulatePart(
       balance = Math.max(0, cents(balance - Math.min(balance, Math.max(0, installment - interest))))
     }
     // interest_only: no principal reduction
+    const repaid = part.type === "linear" ? Math.min(linearPortion, openingBalance) : part.type === "annuity" ? Math.max(0, Math.min(installment - interest, openingBalance)) : 0
+    installments?.push({ date: due, amount: cents(interest + Math.min(repaid, openingBalance)), interest })
     trace?.push({ date: due, balance })
     previous = due
   }
@@ -450,6 +455,13 @@ export function previewExtraPayment(part: PartInput, existing: ExtraPayment[], e
   }
 }
 
+export interface Installment {
+  date: string
+  amount: number
+  /** the part of `amount` that is interest */
+  interest: number
+}
+
 export interface SchedulePoint {
   date: string
   balance: number
@@ -477,6 +489,17 @@ export function balanceSchedule(part: PartInput, extraPayments: ExtraPayment[], 
     return closedOn ? [...points, { date: closedOn, balance: 0 }] : points
   }
   return { actual: run(extraPayments), scheduled: extraPayments.length > 0 ? run([]) : null }
+}
+
+/**
+ * Every installment of a part, past and future, with the recorded extra payments and rate changes applied
+ * (the extra payments themselves are not installments). A closed part stops after its closing day.
+ */
+export function installmentsOf(part: PartInput, extraPayments: ExtraPayment[], rateChanges: RateChange[] = []): Installment[] {
+  const closedOn = part.closedOn ?? null
+  const out: Installment[] = []
+  simulatePart({ ...part, closedOn: null }, extraPayments, instantOf(closedOn ?? addMonths(part.endDate, 2)), rateChanges, undefined, out)
+  return out
 }
 
 /**

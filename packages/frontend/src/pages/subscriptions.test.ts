@@ -319,6 +319,6 @@ describe("income, card payments and missed ones", () => {
     await user.click(await screen.findByRole("button", { name: "Calendar" }))
     expect(await screen.findByText("Expected")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Next month" }))
-    expect(screen.getByText("Nothing recurring in this month.")).toBeInTheDocument()
+    expect(screen.getByText("Nothing due in this month.")).toBeInTheDocument()
   })
 })

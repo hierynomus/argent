@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm"
 import type { PgColumn } from "drizzle-orm/pg-core"
 import { db } from "../db"
 import { mortgages, mortgageParts, mortgageExtraPayments, mortgagePartRates, mortgageMembers } from "../db/schema"
-import { balanceSchedule, computePartState, extraPaymentImpact, instantOf, previewExtraPayment, sumSchedules } from "../services/amortization"
+import { balanceSchedule, installmentsOf, computePartState, extraPaymentImpact, instantOf, previewExtraPayment, sumSchedules } from "../services/amortization"
 import { todayIso } from "../lib/dates"
 import { toAccessContext, type AccessContext } from "../services/accessControl"
 import { Decimal, cents } from "../services/money"
@@ -127,6 +127,31 @@ export function debtRoutes(cfg: DebtKindConfig) {
         isOwner: isOwnerOrAdmin(d, user),
         canEdit: editableSet.has(d.id),
       }
+    }))
+  })
+
+  // Every installment of every debt the caller may see, per debt and day (the parts of one debt are one
+  // direct debit): the calendar shows the ones of the month. Computed on every request.
+  app.get("/installments", async (c) => {
+    const ids = await cfg.getViewableIds(toAccessContext(c.get("user")))
+    if (ids.length === 0) return c.json([])
+    const rows = await db.select().from(debts).where(inArray(debts.id, ids))
+    const allParts = await db.select().from(parts).where(inArray(cfg.partDebtColumn, ids))
+    if (allParts.length === 0) return c.json([])
+    const partIds = allParts.map((p) => p.id)
+    const [payments, rates] = await Promise.all([
+      db.select().from(extraPayments).where(inArray(extraPayments.partId, partIds)),
+      db.select().from(partRates).where(inArray(partRates.partId, partIds)),
+    ])
+    const partsOf = groupBy(allParts, (p) => p[fk])
+    return c.json(rows.flatMap((d) => {
+      const perDay = new Map<string, Decimal>()
+      for (const part of partsOf.get(d.id) ?? []) {
+        for (const i of installmentsOf(part, payments.filter((p) => p.partId === part.id), rates.filter((r) => r.partId === part.id))) {
+          perDay.set(i.date, (perDay.get(i.date) ?? new Decimal(0)).plus(i.amount))
+        }
+      }
+      return [...perDay].map(([date, amount]) => ({ debtId: d.id, name: d.name, currency: d.currency, date, amount: amount.toFixed(2) }))
     }))
   })
 
