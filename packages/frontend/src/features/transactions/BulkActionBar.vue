@@ -54,7 +54,7 @@ const createSub = useMutation({
         Total <span class="font-mono font-medium text-gray-900 dark:text-gray-100">{{ signed(t.total, t.currency) }}</span>
         <template v-if="t.count > 1"> · average <span class="font-mono">{{ signed(t.average, t.currency) }}</span></template>
       </span>
-      <span v-if="hidden">{{ hidden }} not on this page</span>
+      <span v-if="hidden">{{ hidden }} not shown</span>
     </p>
     <div class="flex items-center gap-3">
       <template v-if="creatingSub && target">
