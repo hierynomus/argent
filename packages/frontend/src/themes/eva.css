@@ -4,8 +4,18 @@
  * needs to know about it. It always comes with the `dark` class, so it builds on the dark styles.
  * Grey = warm blacks and ink, indigo (the accent) = amber, green = mint, red = vermilion.
  */
+
+/* the theme's fonts, bundled with the app. The browser only fetches one when text uses it, so only in this theme. */
+@import "@fontsource/barlow-condensed/400.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/share-tech-mono/400.css";
+
 :root.eva {
   color-scheme: dark;
+  /* a condensed face reads small: a step up keeps the secondary text legible */
+  font-size: 106.25%;
 
   --color-gray-50: #fbf4ec;
   --color-gray-100: #f4e8dc;
@@ -78,3 +88,5 @@
   text-shadow: 0 0 12px rgb(240 135 36 / 0.42);
 }
 :root.eva h1 { color: var(--color-indigo-500); }
+
+:root.eva .font-mono { font-synthesis-weight: none; }
