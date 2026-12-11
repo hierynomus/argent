@@ -175,6 +175,15 @@ describe("Layout: theme", () => {
     await waitFor(() => expect(document.documentElement.classList.contains("eva")).toBe(false))
   })
 
+  test("the LCARS theme is a dark theme with its own class and none of the other's", async () => {
+    document.documentElement.classList.add("eva")
+    mockApi({ "GET /me": me({ theme: "lcars" }) })
+    await mount()
+    await waitFor(() => expect(document.documentElement.classList.contains("lcars")).toBe(true))
+    expect(document.documentElement.classList.contains("dark")).toBe(true)
+    expect(document.documentElement.classList.contains("eva")).toBe(false)
+  })
+
   test("'system' follows the operating system preference", async () => {
     const original = window.matchMedia
     window.matchMedia = ((q: string) => ({ matches: q.includes("dark"), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia

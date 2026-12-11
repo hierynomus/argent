@@ -182,7 +182,7 @@ export const updateSubscriptionSchema = z.object({
 // ─── Profile / admin ─────────────────────────────────────────────────────────
 
 export const updateMeSchema = z.object({
-  theme: z.enum(["light", "dark", "system", "eva"], { error: "Invalid theme value" }).optional(),
+  theme: z.enum(["light", "dark", "system", "eva", "lcars"], { error: "Invalid theme value" }).optional(),
 })
 
 /** The standalone (local) app's own settings that can be changed from the UI. */

@@ -13,6 +13,7 @@ const THEMES: { value: Theme; label: string; description: string; icon: IconName
   { value: "dark", label: "Dark", description: "Always dark", icon: "moon" },
   { value: "system", label: "System", description: "Follow OS setting", icon: "monitor" },
   { value: "eva", label: "Evangelion", description: "Amber on black", icon: "hexagon" },
+  { value: "lcars", label: "LCARS", description: "Starship console", icon: "panel" },
 ]
 
 const qc = useQueryClient()
@@ -55,13 +56,13 @@ const changeTheme = useMutation({
 
     <Card class="px-5 py-4">
       <p class="text-sm font-medium text-gray-900 dark:text-gray-100 mb-3">Theme</p>
-      <div class="flex flex-wrap gap-2">
+      <div class="grid grid-cols-3 gap-2">
         <button
           v-for="t in THEMES"
           :key="t.value"
           type="button"
           :aria-pressed="(me?.theme ?? 'system') === t.value"
-          class="flex-1 min-w-24 flex flex-col items-center gap-1 px-3 py-3 rounded-lg border text-sm transition-colors"
+          class="flex flex-col items-center gap-1 px-3 py-3 rounded-lg border text-sm transition-colors"
           :class="(me?.theme ?? 'system') === t.value ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'"
           @click="changeTheme.mutate(t.value)"
         >

@@ -103,7 +103,7 @@ export const userProfiles = pgTable("user_profiles", {
   sub: text("sub").primaryKey(),
   email: text("email"),
   name: text("name"),
-  theme: text("theme").notNull().default("system"), // "light" | "dark" | "system" | "eva"
+  theme: text("theme").notNull().default("system"), // "light" | "dark" | "system" | "eva" | "lcars"
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 

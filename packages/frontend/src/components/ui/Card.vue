@@ -13,5 +13,5 @@ const SIZES = {
 </script>
 
 <template>
-  <component :is="as" class="bg-white dark:bg-gray-900 border" :class="SIZES[size]"><slot /></component>
+  <component :is="as" data-card class="bg-white dark:bg-gray-900 border" :class="SIZES[size]"><slot /></component>
 </template>

@@ -37,8 +37,8 @@ const prefersDark = ref(query.matches)
 const onSchemeChange = (e: MediaQueryListEvent) => (prefersDark.value = e.matches)
 watchEffect(() => {
   const theme = me.value?.theme ?? "system"
-  document.documentElement.classList.toggle("dark", theme === "dark" || theme === "eva" || (theme === "system" && prefersDark.value))
-  document.documentElement.classList.toggle("eva", theme === "eva")
+  document.documentElement.classList.toggle("dark", theme === "dark" || theme === "eva" || theme === "lcars" || (theme === "system" && prefersDark.value))
+  for (const own of ["eva", "lcars"] as const) document.documentElement.classList.toggle(own, theme === own)
 })
 
 const menuOpen = ref(false)
@@ -72,9 +72,9 @@ const SECTION = "pt-5 pb-1"
 </script>
 
 <template>
-  <div class="h-dvh bg-gray-50 dark:bg-gray-950 flex flex-col">
-    <header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between shrink-0 z-20">
-      <div class="flex items-center gap-3">
+  <div class="h-dvh bg-gray-50 dark:bg-gray-950 flex flex-col" :style="{ '--sidebar': expanded ? '220px' : '64px' }">
+    <header data-frame="header" class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between shrink-0 z-20">
+      <div data-brand class="flex items-center gap-3">
         <button
           type="button"
           class="p-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -111,13 +111,14 @@ const SECTION = "pt-5 pb-1"
       </div>
     </header>
 
-    <div class="flex flex-1 min-h-0">
+    <div data-frame="body" class="flex flex-1 min-h-0">
       <aside
+        data-frame="sidebar"
         :style="{ width: expanded ? '220px' : '64px' }"
         class="shrink-0 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col transition-[width] duration-200 overflow-hidden z-10"
       >
         <nav aria-label="Main" class="flex-1 p-2 flex flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
-          <div class="pt-3" />
+          <div data-nav-cap class="pt-3" />
           <NavItem to="/dashboard" icon="home" label="Dashboard" :show-label="displayLabels" />
 
           <!-- Section headers keep the same height in both modes so the items below don't shift. -->
@@ -128,12 +129,12 @@ const SECTION = "pt-5 pb-1"
           ]" :key="section.label">
             <div :class="SECTION">
               <p v-if="displayLabels" class="px-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 truncate">{{ section.label }}</p>
-              <div v-else class="h-4 flex items-center"><div class="w-full border-t border-gray-100 dark:border-gray-800 mx-1" /></div>
+              <div v-else data-nav-rule class="h-4 flex items-center"><div class="w-full border-t border-gray-100 dark:border-gray-800 mx-1" /></div>
             </div>
             <NavItem v-for="[to, icon, label] in section.items" :key="to" :to="to" :icon="icon as any" :label="label" :show-label="displayLabels" />
           </template>
 
-          <div class="flex-1" />
+          <div data-nav-fill class="flex-1" />
           <div class="border-t border-gray-100 dark:border-gray-800 my-2" />
           <NavItem to="/settings" icon="settings" label="Settings" :show-label="displayLabels" />
         </nav>

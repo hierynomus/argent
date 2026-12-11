@@ -12,6 +12,7 @@ defineProps<{ to: string; icon: IconName; label: string; showLabel: boolean }>()
     :to="to"
   >
     <a
+      data-nav
       :href="href"
       :title="showLabel ? undefined : label"
       :aria-current="isActive ? 'page' : undefined"

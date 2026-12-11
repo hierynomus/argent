@@ -1,0 +1,181 @@
+/*
+ * "LCARS" theme, after the Star Trek console: black, pill shapes, the Antonio face and a frame in which the
+ * header and the sidebar are one curved bar. Palette names and values from lcars-core
+ * (https://github.com/openfantasymap/lcars-core, MIT). Like eva.css it overrides Tailwind's palette and comes
+ * with the `dark` class; the frame hangs off the `data-frame`, `data-brand` and `data-nav` attributes.
+ * Grey = black and blue-bell, indigo (the accent) = golden tanoi / orange, green = okuda green.
+ */
+@import "@fontsource/antonio/400.css";
+@import "@fontsource/antonio/500.css";
+@import "@fontsource/antonio/600.css";
+@import "@fontsource/antonio/700.css";
+
+:root.lcars {
+  color-scheme: dark;
+  font-size: 109%;
+
+  --lcars-gold: #ffcc66;
+  --lcars-orange: #ff9900;
+  --lcars-butterscotch: #ff9966;
+  --lcars-periwinkle: #99ccff;
+  --lcars-lilac: #cc99cc;
+  --lcars-white: #f5f6fa;
+
+  --color-gray-50: #fafbff;
+  --color-gray-100: #f5f6fa;
+  --color-gray-200: #dfe2f2;
+  --color-gray-300: #c6c9e6;
+  --color-gray-400: #9999cc;
+  --color-gray-500: #8383ad;
+  --color-gray-600: #55557f;
+  --color-gray-700: #35355a;
+  --color-gray-800: #171724;
+  --color-gray-900: #09090f;
+  --color-gray-950: #000000;
+
+  --color-indigo-50: #fff7e6;
+  --color-indigo-100: #ffeecc;
+  --color-indigo-200: #ffe3ad;
+  --color-indigo-300: #ffdd99;
+  --color-indigo-400: #ffcc66;
+  --color-indigo-500: #ff9900;
+  --color-indigo-600: #ff9900;
+  --color-indigo-700: #ffb340;
+  --color-indigo-800: #7a4a00;
+  --color-indigo-900: #3d2600;
+  --color-indigo-950: #261800;
+
+  --color-green-400: #66cc66;
+  --color-green-500: #55b855;
+  --color-green-600: #479e47;
+  --color-red-400: #ff6b6b;
+  --color-red-500: #e84545;
+  --color-red-600: #cc3333;
+
+  --radius-xs: 0.5rem;
+  --radius-sm: 1rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.25rem;
+  --radius-xl: 1.75rem;
+
+  --font-sans: "Antonio", "Oswald", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Antonio", "Consolas", ui-monospace, monospace;
+}
+
+:root.lcars .font-mono { font-variant-numeric: tabular-nums; }
+:root.lcars input[type="checkbox"] { border-radius: 0.25rem; }
+:root.lcars :is(.bg-indigo-500, .bg-indigo-600) { color: #000; }
+:root.lcars :is(h1, h2) { text-transform: uppercase; letter-spacing: 0.04em; }
+:root.lcars h1 { color: var(--lcars-orange); }
+
+/* panels: no hairlines, a coloured edge that curves round the left side */
+:root.lcars [data-card] { border-width: 0 0 0 0.5rem; border-color: var(--lcars-periwinkle); }
+
+/* ---- the frame ---- */
+/* header: a block over the sidebar with a rounded outer corner, running on into a segmented bar */
+:root.lcars [data-frame="header"] {
+  position: relative;
+  background: #000;
+  border: 0;
+}
+:root.lcars [data-frame="header"]::before,
+:root.lcars [data-frame="header"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  z-index: -1;
+  transition: width 200ms, left 200ms;
+}
+:root.lcars [data-frame="header"]::before {
+  left: 0;
+  top: 0;
+  width: var(--sidebar);
+  background: var(--lcars-gold);
+  border-top-left-radius: 2.25rem;
+}
+:root.lcars [data-frame="header"]::after {
+  left: var(--sidebar);
+  right: 0;
+  height: 0.75rem;
+  background: linear-gradient(90deg,
+    var(--lcars-gold) 0 52%, #000 0 calc(52% + 0.25rem),
+    var(--lcars-periwinkle) 0 68%, #000 0 calc(68% + 0.25rem),
+    var(--lcars-lilac) 0 92%, #000 0 calc(92% + 0.25rem),
+    var(--lcars-butterscotch) 0);
+}
+:root.lcars [data-brand] > button { color: #000; }
+:root.lcars [data-brand] > button:hover { background: rgb(0 0 0 / 0.15); }
+/* the name starts right of the block, at either sidebar width */
+:root.lcars [data-brand] > :nth-child(2) { margin-left: calc(var(--sidebar) - 2.25rem); transition: margin 200ms; }
+:root.lcars [data-brand] > span { color: var(--lcars-orange); text-transform: uppercase; letter-spacing: 0.12em; font-size: 1.5rem; }
+
+/* the inner curve where the bar turns down into the sidebar */
+:root.lcars [data-frame="body"] { position: relative; }
+:root.lcars [data-frame="body"]::before {
+  content: "";
+  position: absolute;
+  left: var(--sidebar);
+  top: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  z-index: 15;
+  pointer-events: none;
+  background: radial-gradient(circle at 100% 100%, transparent 1.45rem, var(--lcars-gold) 1.5rem);
+  transition: left 200ms;
+}
+
+/* sidebar: a column of coloured blocks */
+:root.lcars [data-frame="sidebar"] { background: #000; border: 0; }
+:root.lcars [data-frame="sidebar"] nav { padding: 0; gap: 0.25rem; }
+:root.lcars [data-frame="sidebar"] [data-nav-cap] { flex-shrink: 0; height: 1.75rem; background: var(--lcars-gold); }
+:root.lcars [data-frame="sidebar"] [data-nav-fill] { min-height: 1rem; background: var(--lcars-lilac); }
+:root.lcars [data-frame="sidebar"] [data-nav-rule] { display: none; }
+:root.lcars [data-nav] {
+  flex-shrink: 0;
+  border-radius: 0;
+  color: #000;
+  background: var(--lcars-gold);
+  justify-content: flex-end;
+  padding-inline: 1.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+:root.lcars [data-nav]:nth-of-type(4n + 2) { background: var(--lcars-periwinkle); }
+:root.lcars [data-nav]:nth-of-type(4n + 3) { background: var(--lcars-lilac); }
+:root.lcars [data-nav]:nth-of-type(4n) { background: var(--lcars-butterscotch); }
+:root.lcars [data-nav]:hover { color: #000; filter: brightness(1.15); }
+:root.lcars [data-nav][aria-current="page"] { background: var(--lcars-white); }
+
+/* ---- the shared hooks ---- */
+:root.lcars [data-plate] {
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  padding-inline: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+:root.lcars [data-plate="warn"] { color: var(--lcars-gold); }
+:root.lcars [data-plate="alert"] { color: #000; background: var(--color-red-400); border-color: var(--color-red-400); }
+
+:root.lcars [data-bar] { position: relative; }
+:root.lcars [data-bar]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 22px, var(--color-gray-900) 22px 25px);
+}
+:root.lcars [data-bar] > [data-tick] { z-index: 1; }
+
+:root.lcars [data-chart-title] {
+  width: fit-content;
+  border-radius: 999px;
+  padding: 0.1rem 1rem;
+  background: var(--lcars-periwinkle);
+  color: #000;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+:root.lcars [data-chart-title] span { color: #000; }
