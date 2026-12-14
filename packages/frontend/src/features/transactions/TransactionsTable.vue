@@ -2,7 +2,7 @@
 import { Card, Checkbox, Td, Th } from "../../components/ui"
 import { computed, ref } from "vue"
 import type { TransactionWithDetails } from "@argent/shared"
-import { fmtSignedAmount } from "../../lib/format"
+import { fmtCur, fmtSignedAmount } from "../../lib/format"
 import CategoryChip from "./CategoryChip.vue"
 
 /** The transaction list with row checkboxes (bulk actions) and click-to-open details. */
@@ -45,9 +45,13 @@ const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r)
             <Checkbox :aria-label="`Select transaction ${tx.description ?? tx.id}`" :checked="selectedIds.has(tx.id)" @change="emit('toggle', tx.id, shift)" />
           </td>
           <td class="px-4 py-3 whitespace-nowrap text-gray-600 dark:text-gray-400">{{ tx.bookingDate }}</td>
-          <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs max-w-[120px] truncate">{{ tx.account.name ?? tx.account.iban }}</td>
+          <td class="px-4 py-3 text-gray-500 dark:text-gray-400 text-xs max-w-[160px] truncate">
+            <template v-if="tx.transferCollapsed && tx.transferPeer">{{ tx.account.name ?? tx.account.iban }} → {{ tx.transferPeer.account.name ?? tx.transferPeer.account.iban }}</template>
+            <template v-else>{{ tx.account.name ?? tx.account.iban }}</template>
+          </td>
           <td class="px-4 py-3 max-w-[140px] truncate">
-            <span v-if="tx.transferPeer" class="text-indigo-500 dark:text-indigo-400 text-xs font-medium">↔ {{ tx.transferPeer.account.name ?? tx.transferPeer.account.iban }}</span>
+            <span v-if="tx.transferCollapsed" class="text-indigo-500 dark:text-indigo-400 text-xs font-medium">↔ Transfer</span>
+            <span v-else-if="tx.transferPeer" class="text-indigo-500 dark:text-indigo-400 text-xs font-medium">↔ {{ tx.transferPeer.account.name ?? tx.transferPeer.account.iban }}</span>
             <span v-else class="text-gray-900 dark:text-gray-100">
               <template v-if="tx.counterpartyName">{{ tx.counterpartyName }}</template>
               <span v-else class="text-gray-400 dark:text-gray-500">—</span>
@@ -67,8 +71,9 @@ const allSelected = computed(() => props.rows.length > 0 && props.rows.every((r)
               ↻ recurring
             </button>
           </td>
-          <td class="px-4 py-3 text-right font-mono font-medium whitespace-nowrap" :class="tx.creditDebitIndicator === 'CRDT' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
-            {{ fmtSignedAmount(tx.amount, tx.creditDebitIndicator, tx.currency) }}
+          <td class="px-4 py-3 text-right font-mono font-medium whitespace-nowrap" :class="tx.transferCollapsed ? 'text-gray-600 dark:text-gray-300' : tx.creditDebitIndicator === 'CRDT' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
+            <template v-if="tx.transferCollapsed">{{ fmtCur(parseFloat(tx.amount), tx.currency) }}</template>
+            <template v-else>{{ fmtSignedAmount(tx.amount, tx.creditDebitIndicator, tx.currency) }}</template>
           </td>
           <Td><CategoryChip :category="tx.category" /></Td>
         </tr>

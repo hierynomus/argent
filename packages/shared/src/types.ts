@@ -74,6 +74,8 @@ export interface TransactionWithDetails extends Transaction {
   account: Account
   category: Category | null
   transferPeer: TransferPeerSummary | null
+  /** only when asked with `collapseTransfers`: this outgoing leg stands for the whole transfer, its incoming leg is not listed */
+  transferCollapsed?: boolean
 }
 
 // API request/response shapes
@@ -103,6 +105,8 @@ export interface TransactionFilters {
   direction?: "CRDT" | "DBIT"
   /** leave out transfers between own accounts */
   excludeTransfers?: boolean
+  /** list a transfer between two own accounts once (see `TransactionWithDetails.transferCollapsed`) */
+  collapseTransfers?: boolean
   currency?: string
   from?: string
   to?: string

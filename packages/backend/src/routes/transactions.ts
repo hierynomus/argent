@@ -1,7 +1,8 @@
 import { Hono } from "hono"
 import { db } from "../db"
 import { transactions } from "../db/schema"
-import { and, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm"
+import { and, eq, gte, ilike, inArray, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import type { AuthUser } from "../middleware/auth"
 import { validateJson, validateQuery } from "../middleware/validate"
 import { updateTransactionSchema, linkTransferSchema, transactionFiltersSchema, transactionSummaryQuerySchema, createTransactionSchema, updateManualTransactionSchema } from "@argent/shared"
@@ -23,6 +24,7 @@ app.get("/", validateQuery(transactionFiltersSchema), async (c) => {
   if (accessibleIds.length === 0) return c.json({ data: [], total: 0, page, pageSize })
 
   const conditions = [inArray(transactions.accountId, accessibleIds)]
+  let scope = accessibleIds
 
   // restrict to the requested accounts the user may see; asking only for accounts they may not see gives nothing
   const requested = [...(query.accountId ? [query.accountId] : []), ...(query.accountIds ?? [])]
@@ -30,6 +32,7 @@ app.get("/", validateQuery(transactionFiltersSchema), async (c) => {
     const allowed = requested.filter((id) => accessibleIds.includes(id))
     if (allowed.length === 0) return c.json({ data: [], total: 0, page, pageSize })
     conditions.push(inArray(transactions.accountId, allowed))
+    scope = allowed
   }
   if (query.categoryId === "uncategorized") {
     conditions.push(isNull(transactions.categoryId))
@@ -47,6 +50,21 @@ app.get("/", validateQuery(transactionFiltersSchema), async (c) => {
   if (query.currency) conditions.push(eq(transactions.currency, query.currency))
   if (query.from) conditions.push(gte(transactions.bookingDate, query.from))
   if (query.to) conditions.push(lte(transactions.bookingDate, query.to))
+  if (query.collapseTransfers) {
+    // a transfer is listed once: its incoming leg is left out when the outgoing one is in the list too
+    // (same accounts in view, same currency and dates)
+    const peer = alias(transactions, "peer")
+    const listed = db
+      .select({ id: peer.id })
+      .from(peer)
+      .where(and(
+        inArray(peer.accountId, scope),
+        ...(query.currency ? [eq(peer.currency, query.currency)] : []),
+        ...(query.from ? [gte(peer.bookingDate, query.from)] : []),
+        ...(query.to ? [lte(peer.bookingDate, query.to)] : []),
+      ))
+    conditions.push(or(ne(transactions.creditDebitIndicator, "CRDT"), isNull(transactions.transferPeerId), notInArray(transactions.transferPeerId, listed))!)
+  }
   if (query.search) {
     // % and _ in the text are literal characters, not wildcards
     const like = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`
@@ -74,10 +92,12 @@ app.get("/", validateQuery(transactionFiltersSchema), async (c) => {
   ])
 
   const accessibleSet = new Set(accessibleIds)
+  const inScope = new Set(scope)
   const data = rows.map((tx) => {
     if (tx.transferPeer && !accessibleSet.has(tx.transferPeer.accountId)) {
       return { ...tx, transferPeerId: null, transferPeer: null }
     }
+    if (query.collapseTransfers && tx.transferPeer && tx.creditDebitIndicator === "DBIT" && inScope.has(tx.transferPeer.accountId)) return { ...tx, transferCollapsed: true }
     return tx
   })
 

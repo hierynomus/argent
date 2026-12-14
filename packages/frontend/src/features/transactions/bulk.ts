@@ -27,7 +27,8 @@ export function selectionTotals(rows: TransactionWithDetails[]) {
   const byCurrency = new Map<string, { cents: number; count: number }>()
   for (const r of rows) {
     const t = byCurrency.get(r.currency) ?? { cents: 0, count: 0 }
-    t.cents += (r.creditDebitIndicator === "CRDT" ? 1 : -1) * Math.round(parseFloat(r.amount) * 100)
+    // a transfer between own accounts is money moved, not spent: it counts as a transaction but adds nothing
+    if (!r.transferCollapsed) t.cents += (r.creditDebitIndicator === "CRDT" ? 1 : -1) * Math.round(parseFloat(r.amount) * 100)
     t.count += 1
     byCurrency.set(r.currency, t)
   }

@@ -115,6 +115,28 @@ describe("Overview: listing & filtering", () => {
   })
 })
 
+describe("Overview: transfers between own accounts", () => {
+  const collapsed = transaction({
+    id: "cc", description: "Move", amount: "500.00", creditDebitIndicator: "DBIT", transferCollapsed: true,
+    account: account({ id: "a1", name: "Checking" }),
+    transferPeerId: "p", transferPeer: { id: "p", accountId: "a2", account: account({ id: "a2", name: "Savings pot" }) } as any,
+  })
+
+  test("a collapsed transfer reads from → to with a plain amount, and the list asks for it", async () => {
+    const { api } = await setup({}, [collapsed])
+    expect(await screen.findByText("Checking → Savings pot")).toBeInTheDocument()
+    expect(screen.getByText("↔ Transfer")).toBeInTheDocument()
+    expect(api.calls("GET", "/transactions")[0].query).toMatchObject({ collapseTransfers: "true" })
+  })
+
+  test("the switch shows both sides, and a search stops collapsing", async () => {
+    const { user, api } = await setup({}, [collapsed])
+    await screen.findByText("Checking → Savings pot")
+    await user.click(screen.getByLabelText(/Show both sides/))
+    await waitFor(() => expect(api.calls("GET", "/transactions").at(-1)!.query.collapseTransfers).toBeUndefined())
+  })
+})
+
 describe("Overview: selecting and bulk actions", () => {
   test("selecting rows shows the action bar with a count; Clear dismisses it", async () => {
     const { user } = await setup()

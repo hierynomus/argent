@@ -570,6 +570,8 @@ export const transactionFiltersSchema = z
     ),
     /** money in (CRDT) or out (DBIT) only */
     direction: emptyAsUndefined(z.enum(["CRDT", "DBIT"], { error: "direction must be CRDT or DBIT" }).optional()),
+    /** show a transfer between two own accounts once (its outgoing leg) when both legs are in view */
+    collapseTransfers: emptyAsUndefined(z.enum(["true", "1"]).transform(() => true).optional()),
     /** leave out transfers between own accounts (what the spending figures do) */
     excludeTransfers: emptyAsUndefined(z.enum(["true", "1"]).transform(() => true).optional()),
     currency: emptyAsUndefined(z.string().trim().length(3, "currency must be a 3-letter code").transform((c) => c.toUpperCase()).optional()),

@@ -6,7 +6,7 @@ import { http } from "./client"
 export type TransactionQuery = TransactionFilters & { accountIds?: string[] }
 
 export function getTransactions(filters: TransactionQuery) {
-  const { accountIds, categoryIds, excludeTransfers, ...rest } = filters
+  const { accountIds, categoryIds, excludeTransfers, collapseTransfers, ...rest } = filters
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(rest)) {
     if (v !== undefined && v !== null && v !== "") params.set(k, String(v))
@@ -14,6 +14,7 @@ export function getTransactions(filters: TransactionQuery) {
   if (accountIds?.length) params.set("accountIds", accountIds.join(","))
   if (categoryIds?.length) params.set("categoryIds", categoryIds.join(","))
   if (excludeTransfers) params.set("excludeTransfers", "true")
+  if (collapseTransfers) params.set("collapseTransfers", "true")
   return http.get<PaginatedResponse<TransactionWithDetails>>(`/transactions?${params}`)
 }
 

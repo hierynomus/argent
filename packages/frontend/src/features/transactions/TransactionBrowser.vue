@@ -55,7 +55,14 @@ const { data: accountsData } = useAccounts()
 const { data: labelsData } = useCategories()
 const accounts = computed(() => accountsData.value ?? [])
 const labels = computed(() => labelsData.value ?? [])
-const query = computed(() => ({ ...filters.value, accountIds: props.accountId ? [props.accountId] : selectedAccounts.value.size > 0 ? [...selectedAccounts.value] : undefined }))
+// a transfer between own accounts is listed once, unless the user wants both sides or is looking for specific
+// legs (text, direction or label would pick one leg and not the other)
+const bothSides = ref(false)
+const collapse = computed(() => {
+  const f = filters.value
+  return !props.accountId && !bothSides.value && !f.search && !f.direction && !f.categoryId && !f.categoryIds?.length && !f.excludeTransfers
+})
+const query = computed(() => ({ ...filters.value, collapseTransfers: collapse.value || undefined, accountIds: props.accountId ? [props.accountId] : selectedAccounts.value.size > 0 ? [...selectedAccounts.value] : undefined }))
 const { data, isLoading } = useTransactions(query)
 const rows = computed(() => data.value?.data ?? [])
 
@@ -121,6 +128,11 @@ const goSubscriptions = () => router.push("/subscriptions")
     </div>
 
     <TransactionFiltersBar :labels="labels" @change="changeFilters" />
+
+    <label v-if="!accountId" class="mb-2 flex w-fit items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+      <input v-model="bothSides" type="checkbox" class="rounded-sm" />
+      Show both sides of transfers between my accounts
+    </label>
 
     <LoadingText v-if="isLoading" />
     <template v-else>
