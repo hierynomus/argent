@@ -176,3 +176,26 @@ describe("computeFifo: invariants over random trade sequences", () => {
     })
   }
 })
+
+describe("computeFifo with broker fees", () => {
+  const feeBuy = { ...buy("2024-01-01", "1000", "10", "AAPL"), fee: "5" }
+  const feeSell = { ...sell("2024-02-01", "4", "600", "AAPL"), fee: "2" }
+
+  test("a buy's fee is part of its cost", () => {
+    const r = computeFifo([feeBuy], "AAPL", "EUR")
+    expect(r.totalCost).toBe(1005)
+    expect(r.avgCostBasis).toBeCloseTo(100.5)
+  })
+
+  test("a sell's fee comes off the proceeds", () => {
+    // 4 of 10 shares cost 402; proceeds 600 - 2 = 598
+    const r = computeFifo([feeBuy, feeSell], "AAPL", "EUR")
+    expect(r.realizedPnL).toBe(196)
+    expect(r.totalCost).toBe(603)
+  })
+
+  test("a missing or zero fee changes nothing", () => {
+    const plain = computeFifo([buy("2024-01-01", "1000", "10", "AAPL")], "AAPL", "EUR")
+    expect(computeFifo([{ ...buy("2024-01-01", "1000", "10", "AAPL"), fee: "0" }], "AAPL", "EUR")).toEqual(plain)
+  })
+})

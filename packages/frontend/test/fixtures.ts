@@ -34,7 +34,7 @@ export const stockPosition = (over: Partial<StockPosition> = {}): StockPosition 
 
 export const stockDetail = (over: Partial<StockPortfolioDetail> = {}): StockPortfolioDetail => ({
   ...portfolio({ type: "stocks", broker: "DEGIRO", currency: "USD" }), trades: [], dividends: [], positions: [], cash: 0, cashMovements: [], totalOpenCost: 0,
-  totalCurrentValue: null, totalRealizedPnL: 0, totalUnrealizedPnL: null, totalDividends: 0, ...over,
+  totalCurrentValue: null, totalRealizedPnL: 0, totalUnrealizedPnL: null, totalDividends: 0, totalFees: 0, ...over,
 } as StockPortfolioDetail)
 
 export const lot = (over: Partial<MetalLot> = {}): MetalLot => ({

@@ -250,7 +250,7 @@ describe("stocks page: positions, trades and dividends", () => {
   const detail = () => stockDetail({
     id: "s1", currency: "USD", totalOpenCost: 800, totalCurrentValue: 1000, totalUnrealizedPnL: 200, totalRealizedPnL: 0, totalDividends: 12.5,
     positions: [stockPosition({ totalDividends: 12.5 })],
-    trades: [{ id: "t1", portfolioId: "s1", tradeDate: "2024-01-01", fromSymbol: "USD", fromAmount: "800", toSymbol: "AAPL", toAmount: "10", baseCurrencyAmount: "800", notes: "start", createdAt: "" }],
+    trades: [{ id: "t1", portfolioId: "s1", tradeDate: "2024-01-01", fromSymbol: "USD", fromAmount: "800", toSymbol: "AAPL", toAmount: "10", baseCurrencyAmount: "800", fee: "0", notes: "start", createdAt: "" }],
     dividends: [{ id: "d1", portfolioId: "s1", symbol: "AAPL", paymentDate: "2024-03-01", amount: "12.50", notes: "Q1", createdAt: "" }],
   })
   const setup = async (lookup: any = { symbol: "AAPL", name: "Apple Inc." }) => {
@@ -286,6 +286,20 @@ describe("stocks page: positions, trades and dividends", () => {
     expect(api.calls("POST", "/stocks/s1/trades")[0].body).toEqual({
       tradeDate: "2024-04-01", type: "buy", symbol: "AAPL", quantity: "5", amount: "450", assetName: "Apple Inc.",
     })
+  })
+
+  test("a fee is sent with the trade, and left out when blank", async () => {
+    const { api, user } = await setup()
+    await user.click(await screen.findByRole("button", { name: "+ Record trade" }))
+    await user.click(screen.getByRole("button", { name: "sell" }))
+    await user.selectOptions(screen.getByLabelText("Symbol"), "AAPL")
+    await user.type(screen.getByPlaceholderText("10"), "4")
+    await user.type(screen.getByPlaceholderText("1500"), "480")
+    await user.type(screen.getByLabelText(/^Fee/), "2.50")
+    await user.type(screen.getByLabelText("Date"), "2024-04-01")
+    await user.click(screen.getByRole("button", { name: "Save trade" }))
+    await waitFor(() => expect(api.calls("POST", "/stocks/s1/trades")).toHaveLength(1))
+    expect(api.calls("POST", "/stocks/s1/trades")[0].body).toMatchObject({ amount: "480", fee: "2.50" })
   })
 
   test("an unknown ticker is flagged after the lookup", async () => {

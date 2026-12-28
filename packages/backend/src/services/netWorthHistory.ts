@@ -16,7 +16,7 @@ export interface NetWorthData {
     currency: string
     openingCash: string
     openingCashDate: string | null
-    trades: Array<{ tradeDate: string; fromSymbol: string; fromAmount: string; toSymbol: string; toAmount: string; baseCurrencyAmount?: string | null }>
+    trades: Array<{ tradeDate: string; fromSymbol: string; fromAmount: string; toSymbol: string; toAmount: string; baseCurrencyAmount?: string | null; fee?: string | null }>
     movements: Array<{ movementDate: string; type: string; amount: string }>
     dividends: Array<{ paymentDate: string; amount: string }>
   }>

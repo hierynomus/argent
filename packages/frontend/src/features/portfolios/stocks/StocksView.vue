@@ -29,6 +29,7 @@ const tiles = computed(() => [
     props.portfolio.currency,
   ),
   { label: "Dividends", value: fmtSymbolCur(props.portfolio.totalDividends, props.portfolio.currency), color: props.portfolio.totalDividends > 0 ? "text-green-600 dark:text-green-400" : undefined },
+  ...(props.portfolio.totalFees > 0 ? [{ label: "Fees paid", value: fmtSymbolCur(props.portfolio.totalFees, props.portfolio.currency), color: undefined }] : []),
 ])
 </script>
 

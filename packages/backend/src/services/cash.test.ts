@@ -17,6 +17,12 @@ describe("computeCash", () => {
     expect(computeCash(pf(), [mv("2024-01-01", "deposit", "1000")], [buy("2024-01-02", "400"), buy("2024-01-03", "100"), sell("2024-02-01", "250")])).toBe(750)
   })
 
+  test("the fee of a trade is paid from the cash too, on a buy and on a sell", () => {
+    const feeBuy = { ...buy("2024-01-02", "400"), fee: "5" }
+    const feeSell = { ...sell("2024-02-01", "250"), fee: "3" }
+    expect(computeCash(pf(), [mv("2024-01-01", "deposit", "1000")], [feeBuy, feeSell])).toBe(842)
+  })
+
   test("swaps between coins and trades in other currencies leave the cash alone", () => {
     const swap = { tradeDate: "2024-01-05", fromSymbol: "BTC", fromAmount: "1", toSymbol: "ETH", toAmount: "20" }
     expect(computeCash(pf(), [mv("2024-01-01", "deposit", "500")], [swap])).toBe(500)

@@ -36,6 +36,28 @@ for (const kind of ["crypto", "stocks"] as const) {
       expect(d.cashMovements[1]).toMatchObject({ amount: "2.50", notes: "custody" })
     })
 
+    if (kind === "stocks") {
+      test("a trade's fee is stored, paid from the cash and counted in the cost and the fees total", async () => {
+        const id = await newPortfolio()
+        await post(`${base}/${id}/cash`, { movementDate: "2024-01-01", type: "deposit", amount: "1000" })
+        expect((await post(`${base}/${id}/trades`, { ...buyBody("400"), fee: "4.50" })).body.fee).toBe("4.50")
+        await post(`${base}/${id}/trades`, { ...sellBody("150"), fee: "1.50" })
+        const d = (await get(`${base}/${id}`)).body
+        expect(d.cash).toBe(1000 - 404.5 + 148.5)
+        expect(d.totalFees).toBe(6)
+        // 1 share cost 404.50, half of it sold for 150 - 1.50
+        expect(d.positions[0].totalCost).toBe(202.25)
+        expect(d.positions[0].realizedPnL).toBe(-53.75)
+        expect((await post(`${base}/${id}/trades`, { ...buyBody("10"), fee: "-1" })).status).toBe(400)
+      })
+
+      test("a trade without a fee has fee 0", async () => {
+        const id = await newPortfolio()
+        expect((await post(`${base}/${id}/trades`, buyBody("100"))).body.fee).toBe("0.00")
+        expect((await get(`${base}/${id}`)).body.totalFees).toBe(0)
+      })
+    }
+
     test("an opening balance counts, with movements and trades from its date on added to it", async () => {
       const id = await newPortfolio()
       expect((await patch(`${base}/${id}`, { openingCash: "250" })).status).toBe(400) // needs a date

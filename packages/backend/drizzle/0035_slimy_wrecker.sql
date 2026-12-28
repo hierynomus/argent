@@ -1,0 +1,1 @@
+ALTER TABLE "stock_trades" ADD COLUMN "fee" numeric(15, 2) DEFAULT '0' NOT NULL;

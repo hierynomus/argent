@@ -347,6 +347,8 @@ export interface StockTrade {
   toSymbol: string
   toAmount: string
   baseCurrencyAmount: string | null
+  /** broker fee in the portfolio currency ("0" when none) */
+  fee: string
   notes: string | null
   createdAt: string
 }
@@ -394,6 +396,8 @@ export interface StockPortfolioDetail extends Portfolio, PortfolioCash {
   totalRealizedPnL: number
   totalUnrealizedPnL: number | null
   totalDividends: number
+  /** all broker fees paid on trades, in whole cents */
+  totalFees: number
   members: PortfolioMember[]
   isOwner: boolean
   canEdit: boolean

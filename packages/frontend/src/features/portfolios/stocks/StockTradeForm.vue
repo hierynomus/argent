@@ -16,7 +16,7 @@ const emit = defineEmits<{ done: [] }>()
 
 type Kind = "buy" | "sell"
 const KINDS = ["buy", "sell"] as const
-const EMPTY = { symbol: "", assetName: "", quantity: "", amount: "", tradeDate: "", notes: "" }
+const EMPTY = { symbol: "", assetName: "", quantity: "", amount: "", fee: "", tradeDate: "", notes: "" }
 
 const invalidate = useInvalidate()
 const { errors, check } = useFormErrors()
@@ -38,6 +38,7 @@ const body = () => ({
   symbol: form.symbol.toUpperCase().trim(),
   quantity: form.quantity,
   amount: form.amount,
+  fee: form.fee.trim() || undefined,
   assetName: kind.value === "buy" ? form.assetName.trim() || undefined : undefined,
   notes: form.notes.trim() || undefined,
 })
@@ -105,8 +106,11 @@ function submit() {
       <Field :label="kind === 'buy' ? 'Shares bought' : 'Shares sold'" :error="errors.quantity">
         <Input v-model="form.quantity" required type="number" step="any" min="0" placeholder="10" class="w-full" />
       </Field>
-      <Field :label="`${cur} ${kind === 'buy' ? 'paid' : 'received'}`" :error="errors.amount">
+      <Field :label="`${cur} ${kind === 'buy' ? 'paid' : 'received'}, before fee`" :error="errors.amount">
         <Input v-model="form.amount" required type="number" step="any" min="0" placeholder="1500" class="w-full" />
+      </Field>
+      <Field :label="`Fee (${cur})`" :error="errors.fee">
+        <Input v-model="form.fee" type="number" step="any" min="0" placeholder="Optional" class="w-full" />
       </Field>
       <Field label="Date" :error="errors.tradeDate"><Input v-model="form.tradeDate" required type="date" class="w-full" /></Field>
       <Field label="Notes"><Input v-model="form.notes" placeholder="Optional" class="w-full" /></Field>

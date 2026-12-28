@@ -217,6 +217,8 @@ export const stockTrades = pgTable("stock_trades", {
   toSymbol: text("to_symbol").notNull(),
   toAmount: numeric("to_amount", { precision: 20, scale: 6 }).notNull(),
   baseCurrencyAmount: numeric("base_currency_amount", { precision: 15, scale: 2 }),
+  // broker fee in the portfolio currency, on top of the amount (buy) or out of it (sell)
+  fee: numeric("fee", { precision: 15, scale: 2 }).notNull().default("0"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => ({ stock_trades_portfolio_idx: index("stock_trades_portfolio_idx").on(t.portfolioId, t.tradeDate) }))

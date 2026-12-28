@@ -100,6 +100,7 @@ app.get("/:id", async (c) => {
   }))
   const { totalOpenCost, totalCurrentValue, totalRealizedPnL, totalUnrealizedPnL } = summarizePositions(positions)
   const totalDividends = cents(dividends.reduce((s, d) => s.plus(d.amount), new Decimal(0)))
+  const totalFees = cents(trades.reduce((s, t) => s.plus(t.fee), new Decimal(0)))
 
   const [members, editableIds] = await Promise.all([
     db.select({ groupName: portfolioMembers.groupName, role: portfolioMembers.role })
@@ -120,6 +121,7 @@ app.get("/:id", async (c) => {
     totalRealizedPnL,
     totalUnrealizedPnL,
     totalDividends,
+    totalFees,
     members,
     isOwner: isOwnerOrAdmin(portfolio, user),
     canEdit: editableIds.includes(id),
@@ -180,6 +182,7 @@ app.post("/:id/trades", validateJson(createStockTradeSchema), async (c) => {
       toSymbol: isBuy ? symbol : baseCur,
       toAmount: isBuy ? body.quantity : body.amount,
       baseCurrencyAmount: body.amount,
+      fee: body.fee || "0",
       notes: body.notes ?? null,
     })
     .returning()

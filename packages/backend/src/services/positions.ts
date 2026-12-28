@@ -23,6 +23,7 @@ interface TradeLike {
   toSymbol: string
   toAmount: string
   baseCurrencyAmount?: string | null
+  fee?: string | null
 }
 
 /**

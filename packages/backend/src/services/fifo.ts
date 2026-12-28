@@ -19,6 +19,8 @@ interface Trade {
   toAmount: string
   /** For swaps: the base-currency value of the trade (auto-computed on insert) */
   baseCurrencyAmount?: string | null
+  /** Broker fee in the base currency (stocks): part of what a buy cost, taken off what a sell brought in */
+  fee?: string | null
 }
 
 /** A purchase not yet fully sold: what is left of it and what that remainder cost, in total (never per unit). */
@@ -49,7 +51,7 @@ export function computeFifo(trades: Trade[], symbol: string, baseCurrency: strin
     .map((t) => ({
       quantity: new Decimal(t.toAmount),
       // regular buy: the base currency paid; swap-in: the cost basis transferred with the coins
-      cost: t.fromSymbol === baseCurrency ? new Decimal(t.fromAmount) : new Decimal(t.baseCurrencyAmount ?? 0),
+      cost: t.fromSymbol === baseCurrency ? new Decimal(t.fromAmount).plus(t.fee ?? 0) : new Decimal(t.baseCurrencyAmount ?? 0),
     }))
 
   // Sells — includes regular sells and swap-outs
@@ -62,7 +64,7 @@ export function computeFifo(trades: Trade[], symbol: string, baseCurrency: strin
     if (sold.lte(0)) continue
     // what the sale brought in, in total: regular sell → the base currency received;
     // swap-out → the cost basis transferred (so a swap realises nothing)
-    const proceeds = sell.toSymbol === baseCurrency ? new Decimal(sell.toAmount) : new Decimal(sell.baseCurrencyAmount ?? 0)
+    const proceeds = sell.toSymbol === baseCurrency ? new Decimal(sell.toAmount).minus(sell.fee ?? 0) : new Decimal(sell.baseCurrencyAmount ?? 0)
 
     let remaining = sold
     while (remaining.gt(0) && lots.length > 0) {

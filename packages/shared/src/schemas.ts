@@ -278,6 +278,8 @@ export const createStockTradeSchema = z.object({
   symbol: symbol("symbol"),
   quantity: positiveDecimalString("quantity"),
   amount: positiveDecimalString("amount"),
+  /** broker fee in the portfolio currency; a buy costs amount + fee, a sell brings in amount - fee */
+  fee: nonNegativeDecimalString("fee").optional(),
   assetName: optionalText(200),
   notes: optionalText(),
 })
